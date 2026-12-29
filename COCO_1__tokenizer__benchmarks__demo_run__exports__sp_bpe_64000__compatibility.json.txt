@@ -1,0 +1,149 @@
+{
+  "all_hf_roundtrip": true,
+  "all_ids_equal": false,
+  "content_ids_equal": true,
+  "gguf": "not tested: no model architecture or weights supplied",
+  "probes": [
+    {
+      "hf_roundtrip": true,
+      "ids_equal": true,
+      "native_roundtrip": true,
+      "text": ""
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": true,
+      "native_roundtrip": true,
+      "text": "ç Ç ğ Ğ ı I İ i ö Ö ş Ş ü Ü"
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": true,
+      "native_roundtrip": true,
+      "text": "İstanbul é"
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": true,
+      "native_roundtrip": true,
+      "text": "  def f():\n\treturn  x + 1\n"
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": true,
+      "native_roundtrip": true,
+      "text": "∑ α² + ½ = 0.5"
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": true,
+      "native_roundtrip": true,
+      "text": "🙂🧪𐍈"
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": true,
+      "native_roundtrip": true,
+      "text": "https://example.org/a?q=1"
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": true,
+      "native_roundtrip": true,
+      "text": "a  b\r\nc"
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": false,
+      "native_roundtrip": true,
+      "text": "<pad>"
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": false,
+      "native_roundtrip": true,
+      "text": "<unk>"
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": false,
+      "native_roundtrip": true,
+      "text": "<s>"
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": false,
+      "native_roundtrip": true,
+      "text": "</s>"
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": true,
+      "native_roundtrip": true,
+      "text": "<|im_start|>"
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": true,
+      "native_roundtrip": true,
+      "text": "<|im_sep|>"
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": true,
+      "native_roundtrip": true,
+      "text": "<|im_end|>"
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": true,
+      "native_roundtrip": true,
+      "text": "<|tool_call|>"
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": true,
+      "native_roundtrip": true,
+      "text": "<|tool_result|>"
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": true,
+      "native_roundtrip": true,
+      "text": "<|analysis|>"
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": true,
+      "native_roundtrip": true,
+      "text": "<|final|>"
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": false,
+      "native_roundtrip": true,
+      "text": "literal <s> and <pad> in text"
+    },
+    {
+      "hf_roundtrip": true,
+      "ids_equal": true,
+      "native_roundtrip": true,
+      "text": "x<|im_start|>y<|im_end|>z"
+    }
+  ],
+  "special_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "special_ids_match": true,
+  "tokenizer_json_sha256": "309a36be182898285f70b5102e3066937cccf2d898830ff99af060d0f4956c12"
+}

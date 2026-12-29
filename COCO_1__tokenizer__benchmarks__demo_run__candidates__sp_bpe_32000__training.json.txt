@@ -1,0 +1,61 @@
+{
+  "actual_vocab": 9663,
+  "algorithm": "sp_bpe",
+  "corpus_sha256": "c75616a67978ec97bd0bddbdabf53a61532fbbb26866d719cb0bd40ba711ef9f",
+  "model_sha256": "445795d9fef46cbf3f520e95e7d373bac67ff681874f15473992448a3262927d",
+  "options": {
+    "add_dummy_prefix": false,
+    "bos_id": 2,
+    "bos_piece": "<s>",
+    "byte_fallback": true,
+    "character_coverage": 1.0,
+    "eos_id": 3,
+    "eos_piece": "</s>",
+    "hard_vocab_limit": false,
+    "input_sentence_size": 0,
+    "max_sentence_length": 16384,
+    "model_prefix": "C:\\Users\\pc\\Documents\\Coco-1\\COCO_1\\tokenizer\\benchmarks\\demo_run\\candidates\\sp_bpe_32000\\tokenizer",
+    "model_type": "bpe",
+    "normalization_rule_name": "identity",
+    "num_threads": 1,
+    "pad_id": 0,
+    "pad_piece": "<pad>",
+    "remove_extra_whitespaces": false,
+    "shuffle_input_sentence": false,
+    "unk_id": 1,
+    "unk_piece": "<unk>",
+    "user_defined_symbols": [
+      "<|im_start|>",
+      "<|im_sep|>",
+      "<|im_end|>",
+      "<|tool_call|>",
+      "<|tool_result|>",
+      "<|analysis|>",
+      "<|final|>"
+    ],
+    "vocab_size": 32000
+  },
+  "requested_vocab": 32000,
+  "seed": 1729,
+  "special_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "versions": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "psutil": "7.1.3",
+    "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+    "sentencepiece": "0.2.1",
+    "tokenizers": "0.22.2",
+    "transformers": "4.57.3"
+  }
+}

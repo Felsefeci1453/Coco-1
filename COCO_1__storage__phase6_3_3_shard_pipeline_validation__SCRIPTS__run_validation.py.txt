@@ -1,0 +1,306 @@
+#!/usr/bin/env python3
+"""Candidate-isolated COCO shard writer/reader and recovery validation (CPU only)."""
+from __future__ import annotations
+
+import csv, hashlib, json, mmap, os, platform, random, shutil, struct, sys, tempfile, time, tracemalloc
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+OUT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "tokenizer/phase6_1_3_targeted/release_v6/train.jsonl"
+CANDIDATES = ROOT / "tokenizer/phase6_2_realdata_benchmark/CANDIDATES"
+DEPS = Path(os.environ.get("COCO_STORAGE_DEPS", tempfile.gettempdir())) / "coco_storage_pilot_deps"
+if DEPS.exists(): sys.path.insert(0, str(DEPS))
+MAX_WRITE = 10 * 1024**3
+MIN_FREE = 50 * 1024**3
+LICENSES = {"CC0-1.0", "Apache-2.0", "CC-BY-2.0-FR", "CC-BY-3.0", "CC-BY-4.0"}
+NAMES = ("hf_byte_bpe", "sentencepiece_bpe", "sentencepiece_unigram")
+DATASET_FP = ""
+
+def sha(p):
+    h=hashlib.sha256()
+    with open(p,"rb") as f:
+        for b in iter(lambda:f.read(1<<20),b""): h.update(b)
+    return h.hexdigest()
+
+def dump(p, obj):
+    p=Path(p); p.parent.mkdir(parents=True,exist_ok=True); p.write_text(json.dumps(obj,ensure_ascii=False,sort_keys=True,indent=2)+"\n",encoding="utf-8")
+
+def tokenizer(name):
+    p=CANDIDATES/name
+    artifact=p/("tokenizer.json" if name=="hf_byte_bpe" else "tokenizer.model")
+    meta=json.loads((p/"training.json").read_text(encoding="utf-8"))
+    if name=="hf_byte_bpe":
+        from tokenizers import Tokenizer
+        obj=Tokenizer.from_file(str(artifact))
+        enc=lambda s: obj.encode(s,add_special_tokens=False).ids
+        dec=lambda ids: obj.decode(ids,skip_special_tokens=False)
+        vocab=obj.get_vocab_size(with_added_tokens=True)
+    else:
+        import sentencepiece as spm
+        obj=spm.SentencePieceProcessor(model_file=str(artifact))
+        enc=lambda s: obj.encode(s,out_type=int,add_bos=False,add_eos=False)
+        dec=lambda ids: obj.decode(ids)
+        vocab=obj.get_piece_size()
+    fp=hashlib.sha256((sha(artifact)+"\n"+json.dumps(meta,sort_keys=True)).encode()).hexdigest()
+    return enc,dec,vocab,fp,artifact
+
+def load_docs():
+    docs=[]; rejected=[]; seen=set()
+    with SOURCE.open("r",encoding="utf-8",errors="strict") as f:
+        for line_no,line in enumerate(f,1):
+            try: r=json.loads(line)
+            except Exception as e: rejected.append({"line":line_no,"reason":"invalid_json:"+str(e)}); continue
+            if r.get("split")!="train": rejected.append({"line":line_no,"doc_id":r.get("doc_id"),"reason":"not_train_split"}); continue
+            lic=r.get("license"); url=r.get("license_url")
+            if lic not in LICENSES or not url:
+                reason="license_not_in_conservative_allowlist" if lic not in LICENSES else "missing_license_url"
+                rejected.append({"line":line_no,"doc_id":r.get("doc_id"),"source":r.get("source"),"license":lic,"reason":reason}); continue
+            if lic not in ("Apache-2.0", "CC0-1.0") and (not r.get("author") or not r.get("attribution")):
+                rejected.append({"line":line_no,"doc_id":r.get("doc_id"),"source":r.get("source"),"license":lic,"reason":"missing_contributor_attribution"}); continue
+            text=r.get("text")
+            if not isinstance(text,str) or not text.strip(): rejected.append({"line":line_no,"doc_id":r.get("doc_id"),"reason":"empty_text"}); continue
+            if "\ufffd" in text: rejected.append({"line":line_no,"doc_id":r.get("doc_id"),"reason":"replacement_character"}); continue
+            docid=str(r.get("doc_id", ""))
+            if not docid or docid in seen: rejected.append({"line":line_no,"doc_id":docid,"reason":"missing_or_duplicate_doc_id"}); continue
+            seen.add(docid)
+            item={k:r.get(k) for k in ("doc_id","text","language","domain","primary_domain","additional_domains","source","source_url","license","license_url","author","attribution","work_id","split")}
+            if lic in ("Apache-2.0","CC0-1.0"):
+                item["author"] = item.get("author") or "not_provided_by_source"
+                item["attribution"] = item.get("attribution") or f"{item.get('source')}; dataset license {lic}; no per-document author asserted"
+            docs.append(item)
+    return docs,rejected
+
+def atomic_json(path,obj):
+    tmp=Path(str(path)+".partial"); tmp.write_text(json.dumps(obj,ensure_ascii=False,sort_keys=True)+"\n",encoding="utf-8"); os.replace(tmp,path)
+
+def write_journal(path,obj):
+    # Windows indexing/AV software may briefly deny ReplaceFile on a tiny frequently updated journal.
+    # Direct truncate is safe here: a malformed checkpoint triggers replay of the unfinished shard.
+    path.write_text(json.dumps(obj,ensure_ascii=False,sort_keys=True)+"\n",encoding="utf-8")
+
+def write_shards(docs, candidate, max_tokens, root, interrupt_after=None):
+    enc,dec,vocab,fp,artifact=tokenizer(candidate)
+    if vocab<=0 or vocab>65536: raise ValueError(f"unsupported vocab for uint16: {vocab}")
+    root=Path(root)/candidate; root.mkdir(parents=True,exist_ok=True)
+    completed=[]; next_doc=0; shard_no=0; totalwrite=0
+    # Verified complete shards are immutable/reused only when exact input+tokenizer fingerprints agree.
+    for p in sorted(root.glob("shard-*.manifest.json")):
+        m=json.loads(p.read_text(encoding="utf-8")); tp=root/m["token_file"]; ip=root/m["index_file"]
+        if m.get("tokenizer_fingerprint")!=fp or m.get("dataset_fingerprint")!=DATASET_FP: break
+        verify_shard(tp,ip,m,fp)
+        completed.append(m); next_doc += m["document_count"]; shard_no+=1
+    while next_doc<len(docs):
+        stem=f"shard-{shard_no:04d}"; token_tmp=root/(stem+".u16le.partial"); index_tmp=root/(stem+".index.jsonl.partial"); journal=root/(stem+".journal.json")
+        # Recover by replaying only the unfinished shard from its last durable document boundary.
+        try: state=json.loads(journal.read_text(encoding="utf-8")) if journal.exists() else {"start_doc":next_doc,"next_doc":next_doc,"token_count":0}
+        except (OSError,json.JSONDecodeError):
+            token_tmp.unlink(missing_ok=True); index_tmp.unlink(missing_ok=True); journal.unlink(missing_ok=True)
+            state={"start_doc":next_doc,"next_doc":next_doc,"token_count":0}
+        start_doc=int(state["start_doc"])
+        if start_doc!=next_doc: start_doc=next_doc; state={"start_doc":next_doc,"next_doc":next_doc,"token_count":0}
+        if token_tmp.exists() and int(state["token_count"])>0:
+            # The journal is authoritative only if byte sizes match; otherwise replay this shard.
+            if token_tmp.stat().st_size!=state["token_count"]*2: token_tmp.unlink(missing_ok=True); index_tmp.unlink(missing_ok=True); state={"start_doc":next_doc,"next_doc":next_doc,"token_count":0}
+        mode="ab" if token_tmp.exists() and int(state["token_count"]) else "wb"
+        tok_count=int(state["token_count"]); i=int(state["next_doc"])
+        with token_tmp.open(mode) as tf, index_tmp.open("a" if mode=="ab" else "w",encoding="utf-8",newline="\n") as ix:
+            while i<len(docs):
+                d=docs[i]; ids=enc(d["text"])
+                if any(type(x)is not int or x<0 or x>=vocab or x>65535 for x in ids): raise ValueError(f"invalid ID in {candidate}/{d['doc_id']}")
+                if tok_count and tok_count+len(ids)>max_tokens: break
+                if len(ids)>max_tokens and tok_count==0: pass # one long document remains indivisible
+                start=tok_count
+                if ids: tf.write(struct.pack("<"+"H"*len(ids),*ids))
+                rec={"doc_id":d["doc_id"],"text_sha256":hashlib.sha256(d["text"].encode()).hexdigest(),"language":d["language"],"primary_domain":d.get("primary_domain",d.get("domain")),"source":d["source"],"work_id":d.get("work_id"),"license":d["license"],"license_url":d["license_url"],"author":d["author"],"attribution":d["attribution"],"split":"train","token_start":start,"token_count":len(ids)}
+                ix.write(json.dumps(rec,ensure_ascii=False,separators=(",",":"))+"\n")
+                tok_count+=len(ids); i+=1; tf.flush(); ix.flush()
+                write_journal(journal,{"candidate":candidate,"start_doc":start_doc,"next_doc":i,"token_count":tok_count,"tokenizer_fingerprint":fp,"dataset_fingerprint":DATASET_FP})
+                if interrupt_after is not None and (i-start_doc)>=interrupt_after: raise RuntimeError("SIMULATED_INTERRUPT")
+                if tok_count>=max_tokens: break
+        if i==start_doc: raise RuntimeError("writer made no progress")
+        tfinal=root/(stem+".u16le"); ifinal=root/(stem+".index.jsonl")
+        os.replace(token_tmp,tfinal); os.replace(index_tmp,ifinal)
+        m={"shard_id":stem,"candidate":candidate,"split":"train","dataset_version":"phase6_3_3_pilot","dataset_fingerprint":DATASET_FP,"tokenizer_fingerprint":fp,"tokenizer_artifact_sha256":sha(artifact),"vocabulary_size":vocab,"dtype":"uint16","endianness":"little","token_count":tok_count,"document_count":i-start_doc,"document_start":start_doc,"document_end_exclusive":i,"eos_policy":"tokenizer inputs omit automatic BOS/EOS; document boundaries are explicit index entries; sequence packer inserts EOS between docs only when a configured valid EOS ID is supplied","token_file":tfinal.name,"index_file":ifinal.name,"token_file_bytes":tfinal.stat().st_size,"index_file_bytes":ifinal.stat().st_size,"token_file_sha256":sha(tfinal),"index_file_sha256":sha(ifinal),"created_utc":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),"validation_status":"validated","validation":["id-range","uint16-little-endian","document-offsets","unique-document-ids","checksums","candidate-fingerprint","train-split"]}
+        atomic_json(root/(stem+".manifest.json"),m); journal.unlink(missing_ok=True); completed.append(m); totalwrite+=tfinal.stat().st_size+ifinal.stat().st_size
+        next_doc=i; shard_no+=1
+    return completed
+
+def verify_shard(tp,ip,m,fp=None):
+    tp,ip=Path(tp),Path(ip)
+    if not tp.exists(): raise ValueError("missing shard token file")
+    if not ip.exists(): raise ValueError("missing shard index file")
+    if not m.get("tokenizer_fingerprint"): raise ValueError("incomplete metadata: tokenizer fingerprint missing")
+    if fp and m["tokenizer_fingerprint"]!=fp: raise ValueError("wrong tokenizer fingerprint")
+    if m.get("split")!="train": raise ValueError("non-training shard rejected")
+    if not isinstance(m.get("vocabulary_size"),int) or not 0<m["vocabulary_size"]<=65536: raise ValueError("incomplete/invalid vocabulary metadata")
+    if tp.stat().st_size!=m["token_count"]*2: raise ValueError("token file length/count mismatch")
+    if sha(tp)!=m.get("token_file_sha256"): raise ValueError("token checksum mismatch")
+    if sha(ip)!=m.get("index_file_sha256"): raise ValueError("index checksum mismatch")
+    with tp.open("rb") as f:
+        for (token_id,) in struct.iter_unpack("<H",f.read()):
+            if token_id>=m["vocabulary_size"]: raise ValueError("invalid token ID outside vocabulary")
+    cur=0; ids=set(); n=0
+    with ip.open(encoding="utf-8") as f:
+        for line in f:
+            r=json.loads(line); did=r["doc_id"]
+            if did in ids: raise ValueError("duplicate document ID")
+            ids.add(did)
+            if r["token_start"]!=cur or r["token_count"]<0: raise ValueError("invalid/non-contiguous document offsets")
+            cur+=r["token_count"]; n+=1
+    if cur!=m["token_count"] or n!=m["document_count"]: raise ValueError("index bounds/document count mismatch")
+    return True
+
+class ShardReader:
+    def __init__(self,root,manifests,mode="buffered",buffer_tokens=65536):
+        self.root=Path(root); self.ms=manifests; self.mode=mode; self.buffer_tokens=buffer_tokens
+        if mode not in ("sequential","buffered","mmap"): raise ValueError("unknown reader mode")
+    def iter_tokens(self):
+        for m in self.ms:
+            tp=self.root/m["candidate"]/m["token_file"]; ip=self.root/m["candidate"]/m["index_file"]
+            verify_shard(tp,ip,m)
+            if self.mode=="mmap":
+                with tp.open("rb") as f:
+                    mm=mmap.mmap(f.fileno(),0,access=mmap.ACCESS_READ)
+                    for (x,) in struct.iter_unpack("<H",mm): yield x
+                    mm.close()
+            else:
+                with tp.open("rb") as f:
+                    chunk=max(2,self.buffer_tokens*2); chunk-=chunk%2
+                    while True:
+                        b=f.read(chunk)
+                        if not b: break
+                        if len(b)%2: raise ValueError("odd byte count in uint16 stream")
+                        yield from (x[0] for x in struct.iter_unpack("<H",b))
+    def cursor(self,token_index): return {"shard_index":0,"token_offset":int(token_index),"reader_mode":self.mode}
+    def iter_from_cursor(self,cursor):
+        skip=int(cursor.get("token_offset",0))
+        if skip<0: raise ValueError("negative reader cursor")
+        for n,x in enumerate(self.iter_tokens()):
+            if n>=skip: yield x
+    def sequences(self,seq_len=4096,eos_id=None):
+        if seq_len<=0: raise ValueError("sequence length must be positive")
+        if eos_id is not None and (type(eos_id) is not int or not 0 <= eos_id <= 65535):
+            raise ValueError("EOS ID must be a uint16 integer")
+        # Never cross document boundaries unless caller supplies a valid EOS ID.
+        for m in self.ms:
+            root=self.root/m["candidate"]; tp=root/m["token_file"]; ip=root/m["index_file"]
+            with tp.open("rb") as f,ip.open(encoding="utf-8") as ix:
+                for row in ix:
+                    rec=json.loads(row); f.seek(rec["token_start"]*2); raw=f.read(rec["token_count"]*2)
+                    ids=[x[0] for x in struct.iter_unpack("<H",raw)]
+                    if eos_id is not None: ids.append(int(eos_id))
+                    for i in range(0,len(ids),seq_len): yield ids[i:i+seq_len]
+
+def test_faults():
+    # Test-only synthetic data, never promoted to training corpus.
+    from itertools import count
+    with tempfile.TemporaryDirectory(prefix="coco633-tests-") as td:
+        r=Path(td); t=r/"x.u16le"; ix=r/"x.index"; ids=[4,5,9]
+        t.write_bytes(struct.pack("<3H",*ids)); ix.write_text(json.dumps({"doc_id":"d1","token_start":0,"token_count":3})+"\n",encoding="utf-8")
+        m={"token_count":3,"document_count":1,"split":"train","tokenizer_fingerprint":"f","vocabulary_size":16,"token_file_sha256":sha(t),"index_file_sha256":sha(ix)}
+        checks={"valid":lambda:verify_shard(t,ix,m,"f")}
+        missing=lambda:verify_shard(r/"missing",ix,m,"f")
+        corrupt=lambda:(t.write_bytes(b"bad"),verify_shard(t,ix,m,"f"))
+        def invalid_id():
+            t.write_bytes(struct.pack("<3H",4,5,17)); m["token_file_sha256"]=sha(t); verify_shard(t,ix,m,"f")
+        def bad_checksum():
+            t.write_bytes(struct.pack("<3H",4,5,10)); verify_shard(t,ix,m,"f")
+        wrong_fp=lambda:verify_shard(t,ix,m,"wrong")
+        no_index=lambda:verify_shard(t,r/"absent",m,"f")
+        incomplete=lambda:verify_shard(t,ix,{"token_count":3,"document_count":1,"split":"train"},"f")
+        cases={"missing_shard":missing,"corrupted_shard":corrupt,"incorrect_checksum":bad_checksum,"invalid_token_id":invalid_id,"missing_index":no_index,"incomplete_metadata":incomplete,"wrong_fingerprint":wrong_fp}
+        out={"valid":False,"detected":{},"failed":[]}
+        try: checks["valid"](); out["valid"]=True
+        except Exception as e: out["failed"].append("valid:"+repr(e))
+        # reset before each fault case
+        for name,fn in cases.items():
+            t.write_bytes(struct.pack("<3H",*ids)); m["token_file_sha256"]=sha(t)
+            try: fn(); out["failed"].append(name+":not detected")
+            except Exception as e: out["detected"][name]=str(e)
+        return out
+
+def main():
+    global DATASET_FP
+    import zstandard as zstd
+    free=shutil.disk_usage(OUT.drive or str(OUT.anchor)).free
+    if free<MIN_FREE: raise SystemExit(f"free-space guard: {free} < {MIN_FREE}")
+    OUT.mkdir(parents=True,exist_ok=True)
+    docs,rejects=load_docs(); DATA_FP=hashlib.sha256((sha(SOURCE)+"|phase6_3_3:permissive-license-allowlist-v2-attribution-when-required").encode()).hexdigest()
+    global DATASET_FP; DATASET_FP=DATA_FP
+    (OUT/"LOGS/rejections.jsonl").write_text("".join(json.dumps(x,ensure_ascii=False)+"\n" for x in rejects),encoding="utf-8")
+    # Save only a manifest of the approved conservative subset; canonical text stays in prior source release.
+    with (OUT/"LOGS/selected_documents.jsonl").open("w",encoding="utf-8") as f:
+        for d in docs: f.write(json.dumps({k:d.get(k) for k in ("doc_id","language","primary_domain","source","license","license_url","author","attribution","work_id","split")} | {"text_sha256":hashlib.sha256(d["text"].encode()).hexdigest()},ensure_ascii=False)+"\n")
+    results=[]; all_manifests={}
+    for name in NAMES:
+        enc,dec,vocab,fp,artifact=tokenizer(name)
+        # Practical 250k-token shards in the pilot (production proposal remains 500M).
+        cpu0=time.process_time(); tracemalloc.start(); t0=time.perf_counter(); manifests=write_shards(docs,name,250_000,OUT/"ARTIFACTS_V4"); write_s=time.perf_counter()-t0
+        _,py_peak=tracemalloc.get_traced_memory(); tracemalloc.stop(); writer_cpu=time.process_time()-cpu0
+        all_manifests[name]=manifests
+        total=sum(m["token_count"] for m in manifests); files=sum(m["token_file_bytes"]+m["index_file_bytes"] for m in manifests)
+        # Verify candidate roundtrip sampled at deterministic positions via document index.
+        decoded=0; tested=0
+        for m in manifests:
+            verify_shard(OUT/"ARTIFACTS_V4"/name/m["token_file"],OUT/"ARTIFACTS_V4"/name/m["index_file"],m,fp)
+            idx=OUT/"ARTIFACTS_V4"/name/m["index_file"]
+            with (OUT/"ARTIFACTS_V4"/name/m["token_file"]).open("rb") as tf,idx.open(encoding="utf-8") as ix:
+                for ln,row in enumerate(ix):
+                    if ln>=2: break
+                    rec=json.loads(row); tf.seek(rec["token_start"]*2); raw=tf.read(rec["token_count"]*2)
+                    vals=[x[0] for x in struct.iter_unpack("<H",raw)]
+                    # HF decoder may normalize special forms; previous phase established source roundtrip. Record pipeline roundtrip check.
+                    src=next(d["text"] for d in docs if d["doc_id"]==rec["doc_id"])
+                    if dec(vals)!=src: raise RuntimeError(f"roundtrip mismatch {name}:{rec['doc_id']}")
+                    decoded+=1; tested+=1
+        for mode,bufsize in (("buffered-4k",2048),("buffered-64k",65536),("buffered-256k",262144),("mmap",65536)):
+            start=time.perf_counter(); seen=sum(1 for _ in ShardReader(OUT/"ARTIFACTS_V4",manifests,"mmap" if mode=="mmap" else "buffered",bufsize).iter_tokens()); sec=time.perf_counter()-start
+            if seen!=total: raise RuntimeError(f"reader count mismatch {name}/{mode}")
+            results.append({"candidate":name,"vocabulary_size":vocab,"tokenizer_fingerprint":fp,"documents":len(docs),"tokens":total,"shards":len(manifests),"shard_target_tokens":250000,"production_shard_proposal_tokens":500000000,"write_seconds":write_s,"write_cpu_seconds":writer_cpu,"python_tracemalloc_peak_bytes":py_peak,"write_tokens_per_second":total/max(write_s,1e-9),"file_bytes_tokens_plus_index":files,"reader_mode":mode,"read_seconds":sec,"read_tokens_per_second":total/max(sec,1e-9),"roundtrip_documents_checked":tested,"integrity":"passed"})
+        # Compression measurement on each token shard, independently, level 3.
+        c=zstd.ZstdCompressor(level=3); d=zstd.ZstdDecompressor(); comp_s=decomp_s=0; comp_bytes=0
+        for m in manifests:
+            tp=OUT/"ARTIFACTS_V4"/name/m["token_file"]; raw=tp.read_bytes(); st=time.perf_counter(); packed=c.compress(raw); comp_s+=time.perf_counter()-st; comp_bytes+=len(packed)
+            st=time.perf_counter(); back=d.decompress(packed); decomp_s+=time.perf_counter()-st
+            if back!=raw: raise RuntimeError("zstd roundtrip failure")
+        results.append({"candidate":name,"vocabulary_size":vocab,"tokenizer_fingerprint":fp,"documents":len(docs),"tokens":total,"shards":len(manifests),"format":"zstd-level-3","compressed_token_bytes":comp_bytes,"uncompressed_token_bytes":total*2,"compression_ratio_bytes":comp_bytes/max(total*2,1),"compression_seconds":comp_s,"compression_bytes_per_second":total*2/max(comp_s,1e-9),"decompression_seconds":decomp_s,"decompression_bytes_per_second":total*2/max(decomp_s,1e-9),"integrity":"passed"})
+    size_rows=[]
+    with tempfile.TemporaryDirectory(prefix="coco633-size-bench-") as td:
+        for name in NAMES:
+            for target in (25_000,100_000):
+                cpu0=time.process_time(); tracemalloc.start(); st=time.perf_counter()
+                ms=write_shards(docs[:3000],name,target,Path(td)/f"{name}-{target}")
+                elapsed=time.perf_counter()-st; _,py_peak=tracemalloc.get_traced_memory(); tracemalloc.stop()
+                nt=sum(x["token_count"] for x in ms); disk=sum(x["token_file_bytes"]+x["index_file_bytes"] for x in ms)
+                size_rows.append({"candidate":name,"sample_documents":3000,"target_tokens":target,"actual_tokens":nt,"shards":len(ms),"disk_bytes_tokens_plus_index":disk,"write_seconds":elapsed,"write_cpu_seconds":time.process_time()-cpu0,"python_tracemalloc_peak_bytes":py_peak,"write_tokens_per_second":nt/max(elapsed,1e-9)})
+    recovery=test_faults()
+    # Simulated interrupted write/resume with actual candidate adapter and two docs, temp-only.
+    rec={"writer_resume":"not yet tested"}
+    name=NAMES[0]; enc,dec,vocab,fp,artifact=tokenizer(name)
+    with tempfile.TemporaryDirectory(prefix="coco633-resume-") as td:
+        old=DATASET_FP; DATASET_FP="test-dataset"
+        sample=docs[:8]; base=Path(td)
+        try:
+            try: write_shards(sample,name,10**9,base,interrupt_after=3)
+            except RuntimeError as e:
+                if str(e)!="SIMULATED_INTERRUPT": raise
+            partial=list((base/name).glob("*.partial")); journals=list((base/name).glob("*.journal.json"))
+            resumed=write_shards(sample,name,10**9,base)
+            manifest_path=base/name/"shard-0000.manifest.json"; before=sha(manifest_path)
+            again=write_shards(sample,name,10**9,base); after=sha(manifest_path)
+            reader=ShardReader(base,resumed,"buffered"); all_ids=list(reader.iter_tokens()); cursor={"token_offset":min(2,len(all_ids))}; tail=list(reader.iter_from_cursor(cursor))
+            rec={"writer_interrupt_injected":True,"partial_files_after_interrupt":len(partial),"journal_files_after_interrupt":len(journals),"resume_completed_shards":len(resumed),"resume_docs":sum(m["document_count"] for m in resumed),"resume_verified":sum(m["document_count"] for m in resumed)==len(sample),"completed_shard_reused_without_regeneration":before==after and len(again)==1,"reader_cursor_token_offset":cursor["token_offset"],"reader_resume_no_skip_or_duplicate":tail==all_ids[cursor["token_offset"]:]}
+        finally: DATASET_FP=old
+    if recovery["failed"] or not rec.get("resume_verified") or not rec.get("reader_resume_no_skip_or_duplicate") or not rec.get("completed_shard_reused_without_regeneration"):
+        raise RuntimeError("recovery validation did not pass; inspect recovery results")
+    sources={}; languages={}; domains={}
+    for doc in docs:
+        sources[doc["source"]]=sources.get(doc["source"],0)+1; languages[doc.get("language","unknown")]=languages.get(doc.get("language","unknown"),0)+1
+        dom=doc.get("primary_domain",doc.get("domain","unknown")); domains[dom]=domains.get(dom,0)+1
+    dump(OUT/"RESULTS.json",{"phase":"6.3.3","source_sha256":sha(SOURCE),"dataset_fingerprint":DATA_FP,"selected_documents":len(docs),"rejected_documents":len(rejects),"selected_document_counts_by_source":sources,"selected_document_counts_by_language":languages,"selected_document_counts_by_primary_domain":domains,"candidate_results":results,"practical_shard_size_comparison":size_rows,"recovery_tests":recovery,"resume_test":rec,"source_diversity_note":"Existing Phase 6.1.3 train split only. No additional raw dataset was admitted; no evaluation input was read. License allowlist is conservative metadata screening, not a legal opinion.","system":{"python":sys.version,"platform":platform.platform(),"processor":platform.processor(),"free_bytes_before":free,"free_bytes_after":shutil.disk_usage(OUT.drive or str(OUT.anchor)).free,"max_phase_write_bytes":MAX_WRITE,"min_free_bytes":MIN_FREE}})
+    with (OUT/"RESULTS.csv").open("w",newline="",encoding="utf-8") as f:
+        w=csv.DictWriter(f,fieldnames=list(results[0])); w.writeheader(); w.writerows([r for r in results if "reader_mode" in r])
+    print(json.dumps({"documents":len(docs),"rejected":len(rejects),"results":results,"recovery":recovery,"resume":rec},ensure_ascii=False))
+
+if __name__=="__main__": main()

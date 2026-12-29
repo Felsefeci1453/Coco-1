@@ -1,0 +1,8 @@
+"domain","documents","tokens"
+"academic_humanities","274","727388"
+"conversation_instruction","2938","459045"
+"books_longform","104","293508"
+"instruction","3040","228425"
+"parallel_translation","23589","227311"
+"literature_other","12","34111"
+"conversation","86","26268"

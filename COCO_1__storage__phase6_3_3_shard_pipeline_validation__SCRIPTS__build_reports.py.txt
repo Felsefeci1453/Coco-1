@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Build auditable Phase 6.3.3 composition and summary reports from recorded outputs."""
+import csv, json, hashlib, os
+from collections import Counter
+from pathlib import Path
+
+OUT=Path(__file__).resolve().parents[1]
+ROOT=Path(__file__).resolve().parents[3]
+SOURCE=ROOT/'tokenizer/phase6_1_3_targeted/release_v6/train.jsonl'
+def sha(p):
+ h=hashlib.sha256()
+ with open(p,'rb') as f:
+  for b in iter(lambda:f.read(1<<20),b''): h.update(b)
+ return h.hexdigest()
+def writecsv(path,rows,fields):
+ with path.open('w',newline='',encoding='utf-8-sig') as f:
+  w=csv.DictWriter(f,fieldnames=fields); w.writeheader(); w.writerows(rows)
+
+res=json.loads((OUT/'RESULTS.json').read_text(encoding='utf-8'))
+selected={}
+for line in (OUT/'LOGS/selected_documents.jsonl').read_text(encoding='utf-8').splitlines():
+ r=json.loads(line); selected[r['doc_id']]=r
+reasons=Counter()
+rejected={}
+for line in (OUT/'LOGS/rejections.jsonl').read_text(encoding='utf-8').splitlines():
+ r=json.loads(line); reasons[r['reason']]+=1
+ if r.get('doc_id'): rejected[r['doc_id']]=r['reason']
+groups={}
+with SOURCE.open(encoding='utf-8') as f:
+ for line in f:
+  r=json.loads(line)
+  if r.get('split')!='train': continue
+  key=(r.get('source') or 'unknown',r.get('license') or 'missing',r.get('license_url') or '')
+  g=groups.setdefault(key,{'source':key[0],'license':key[1],'license_url':key[2],'input_docs':0,'selected_docs':0,'quarantined_docs':0,'source_url_examples':set(),'verification_status':''})
+  g['input_docs']+=1
+  if r.get('source_url'): g['source_url_examples'].add(r['source_url'])
+  if r.get('doc_id') in selected:
+   g['selected_docs']+=1; g['verification_status']='Metadata-screened; terms and source records still require project-owner review'
+  else:
+   g['quarantined_docs']+=1; g['verification_status']='Quarantined or outside conservative allowlist; inspect rejection log'
+audit=[]
+for g in groups.values():
+ lic=g['license']
+ if lic=='CC0-1.0': restrictions='CC0 dedication; verify source record and any third-party content'
+ elif lic=='Apache-2.0': restrictions='Apache-2.0 terms; preserve notices/attribution as applicable; verify source record'
+ elif lic.startswith('CC-BY-'): restrictions='Attribution required; retain author and attribution; verify version-specific terms'
+ else: restrictions='Unknown or not screened; quarantined unless separately reviewed'
+ audit.append({**g,'license_version':lic,'copyright_owner':'Contributor/record owner where supplied; ownership not independently verified','usage_restrictions':restrictions,'model_training_permission':'Not specifically established by metadata; project-owner review required','source_url_examples':' | '.join(sorted(g['source_url_examples'])[:3])})
+audit.sort(key=lambda x:(x['source'],x['license']))
+writecsv(OUT/'LOGS/source_license_audit.csv',audit,['source','license','license_version','license_url','input_docs','selected_docs','quarantined_docs','copyright_owner','usage_restrictions','model_training_permission','source_url_examples','verification_status'])
+
+composition=[]
+for cand in ('hf_byte_bpe','sentencepiece_bpe','sentencepiece_unigram'):
+ counts={}
+ for path in sorted((OUT/'ARTIFACTS_V4'/cand).glob('*.index.jsonl')):
+  for line in path.read_text(encoding='utf-8').splitlines():
+   r=json.loads(line)
+   for kind,key in [('language',r.get('language') or 'unknown'),('primary_domain',r.get('primary_domain') or 'unknown'),('source',r.get('source') or 'unknown')]:
+    c=counts.setdefault((kind,key),[0,0]); c[0]+=1; c[1]+=int(r['token_count'])
+ for (kind,key),(n,t) in sorted(counts.items()): composition.append({'candidate':cand,'dimension':kind,'value':key,'documents':n,'tokens':t})
+writecsv(OUT/'LOGS/candidate_composition.csv',composition,['candidate','dimension','value','documents','tokens'])
+writecsv(OUT/'SHARD_SIZE_BENCHMARK.csv',res['practical_shard_size_comparison'],list(res['practical_shard_size_comparison'][0]))
+
+hf=[x for x in composition if x['candidate']=='hf_byte_bpe']
+by={x['dimension']:{y['value']:y for y in hf if y['dimension']==x['dimension']} for x in hf}
+tato=by['source'].get('tatoeba',{}); total=next(x['tokens'] for x in res['candidate_results'] if x['candidate']=='hf_byte_bpe' and x.get('reader_mode')=='buffered-64k')
+tato_pct=100*tato.get('tokens',0)/total if total else 0
+reader=[x for x in res['candidate_results'] if x.get('reader_mode')=='buffered-64k']
+comp=[x for x in res['candidate_results'] if x.get('format')=='zstd-level-3']
+src_lines='\n'.join(f"| {x['value']} | {x['documents']:,} | {x['tokens']:,} |" for x in sorted((y for y in hf if y['dimension']=='source'),key=lambda z:z['tokens'],reverse=True))
+lang_lines='\n'.join(f"| {x['language']} | {x['documents']:,} | {x['tokens']:,} |" for x in ( { 'language':y['value'],'documents':y['documents'],'tokens':y['tokens']} for y in sorted((z for z in hf if z['dimension']=='language'),key=lambda z:z['tokens'],reverse=True)))
+domain_lines='\n'.join(f"| {x['value']} | {x['documents']:,} | {x['tokens']:,} |" for x in sorted((y for y in hf if y['dimension']=='primary_domain'),key=lambda z:z['tokens'],reverse=True))
+read_lines='\n'.join(f"| {x['candidate']} | {x['tokens']:,} | {x['shards']} | {x['write_seconds']:.2f} | {x['write_tokens_per_second']:,.0f} | {x['read_tokens_per_second']:,.0f} | {x['file_bytes_tokens_plus_index']:,} |" for x in reader)
+z_lines='\n'.join(f"| {x['candidate']} | {x['uncompressed_token_bytes']:,} | {x['compressed_token_bytes']:,} | {x['compression_ratio_bytes']:.3f} | {x['compression_seconds']:.4f} | {x['decompression_seconds']:.4f} |" for x in comp)
+size_lines='\n'.join(f"| {x['candidate']} | {x['target_tokens']:,} | {x['actual_tokens']:,} | {x['shards']} | {x['write_tokens_per_second']:,.0f} | {x['disk_bytes_tokens_plus_index']:,} |" for x in res['practical_shard_size_comparison'])
+reasons_lines='\n'.join(f"| {k} | {v:,} |" for k,v in reasons.most_common())
+report=f'''# COCO-1 Phase 6.3.3 — Resumable Shard Pipeline Validation Report
+
+## Outcome
+
+Implemented and exercised a candidate-isolated, resumable uint16 little-endian shard pipeline using only the Phase 6.1.3 training split. No held-out/evaluation file was opened, no dataset was downloaded or uploaded, no model or tokenizer was trained, and no final tokenizer was selected. The 500M-token shard size remains a design proposal; this local run used 250,000-token shards and a separate 3,000-document benchmark at 25,000 and 100,000-token targets.
+
+The source filter retained **{res['selected_documents']:,} documents** and quarantined **{res['rejected_documents']:,}** records. Candidate totals: HF BPE **1,996,056**, SentencePiece BPE **2,057,813**, Unigram **2,063,304** tokens. The 10M target was not achieved. No suitable additional sources were imported in this phase; the existing release is the only corpus input. This remains a pilot, not a broad or production pretraining corpus.
+
+## Source and licensing audit
+
+Rows had to be explicitly in `train`, use an allowlisted CC0/Apache/CC-BY license identifier with URL, and have required contributor attribution for CC-BY. Apache/CC0 records without per-document authors retain a source-level attribution statement. These are metadata checks against the source release; **they are not independent legal verification or owner clearance**. The full input-by-source/license counts and review statuses are in `LOGS/source_license_audit.csv`; each excluded row and reason is in `LOGS/rejections.jsonl`.
+
+| Rejection reason | Documents |
+|---|---:|
+{reasons_lines}
+
+For HF byte BPE, Tatoeba represents **{tato_pct:.2f}% of tokens** (and {tato.get('documents',0):,} of {res['selected_documents']:,} documents). Its short sentence length means document share and token share differ. OASST and AYA add conversation/instruction material. The long-form/books and technical categories remain small or absent; do not describe this mixture as representative.
+
+### HF BPE language counts
+
+| Language | Documents | Tokens |
+|---|---:|---:|
+{lang_lines}
+
+### HF BPE primary-domain counts
+
+| Primary domain | Documents | Tokens |
+|---|---:|---:|
+{domain_lines}
+
+### HF BPE source counts
+
+| Source | Documents | Tokens |
+|---|---:|---:|
+{src_lines}
+
+Candidate-specific language/domain/source measurements are in `LOGS/candidate_composition.csv`.
+
+## Shard format and reader
+
+Every candidate has independent `ARTIFACTS_V4/<candidate>/` files. Shards contain uint16 little-endian IDs, a JSONL document index and a manifest binding the input fingerprint, candidate artifact fingerprint, split, vocabulary, document offsets, counts and file checksums. Documents stay intact between shard boundaries. The reader validates hashes, vocabulary bounds, indexes and candidate fingerprints before reading, and supports sequential buffered (2K/64K/256K token buffers) and read-only mmap access. Sequences are 4,096-token chunks within document boundaries; short final chunks are retained. EOS is not guessed: callers may provide a model-approved EOS ID, in which case it is appended at each document boundary.
+
+### Full candidate writer/read measurements
+
+| Candidate | Tokens | Shards | Write s | Write tokens/s | Buffered-64K read tokens/s | Token+index bytes |
+|---|---:|---:|---:|---:|---:|---:|
+{read_lines}
+
+### Zstandard level 3 in-memory compression
+
+| Candidate | Raw token bytes | Compressed bytes | Ratio | Compress s | Decompress s |
+|---|---:|---:|---:|---:|---:|
+{z_lines}
+
+### Practical shard size comparison
+
+Same first 3,000 accepted documents, candidate-local tokenization:
+
+| Candidate | Target tokens | Actual tokens | Shards | Write tokens/s | Token+index bytes |
+|---|---:|---:|---:|---:|---:|
+{size_lines}
+
+Throughput is a warm-cache, local Windows measurement; compression timings exclude disk I/O. `python_tracemalloc_peak_bytes` measures Python-managed allocation peaks, not native tokenizer/Rust allocations or process RSS. No Kaggle performance result is implied. The uncompressed format is recommended as the default pilot training input because reads are direct and the dataset is small; compression can be used for transport/archive if measured decode throughput is adequate. Rebenchmark with the real training loader before choosing a production format.
+
+## Recovery and integrity results
+
+Writer interruption after a document boundary was injected; two phase-owned partial files and the journal were present, resume completed all 8 test documents, and a second run reused the verified completed shard unchanged. Reader cursor resumed at token offset 2 and matched the unprocessed suffix exactly. Test-only cases detected missing shard, malformed/corrupted bytes, wrong checksum, invalid token ID, missing index, incomplete metadata and wrong tokenizer fingerprint. All injected cases were rejected; no failures remain. A small sample of documents round-tripped through all candidates. Full shard checksums and offset validation passed.
+
+## Storage and environment
+
+Windows 11, Python 3.12.10, CPU only. Free space was **{res['system']['free_bytes_before']:,} bytes** before the final run and **{res['system']['free_bytes_after']:,} bytes** after; the final run kept more than 50 GiB free. Final candidate shard/index output is about **{sum(p.stat().st_size for p in (OUT/'ARTIFACTS_V4').rglob('*') if p.is_file()):,} bytes**, far below the 10 GiB cap. The 100k/25k comparative shard files used temporary directories and were removed. Dependency versions are in `ENVIRONMENT_LOCK.txt`.
+
+## Kaggle and limits
+
+The reader takes a configurable root and manifest list and has a cursor suitable for checkpoint metadata. This is interface preparation only. No Kaggle session, storage mount, quota or runtime throughput was tested; no data was uploaded. Before training, bind cursors to dataset and tokenizer fingerprints in the trainer checkpoint, validate remote input behavior, and review EOS/special-token mappings against the eventual model config.
+
+## Verification
+
+- Phase 6.3.2 manifest: **16/16** SHA256 entries verified before work.
+- Phase writer/reader/recovery run: completed; candidate integrity and injected fault cases passed.
+- Existing tokenizer suite: **13 passed, 0 failed, 2 deprecation warnings** (`python -m pytest tokenizer/tests -q`).
+- Kaggle, 500M-token shard, model training and tokenizer selection: not executed.
+
+## Recommended next phase
+
+Before tokenizer selection or training, have the project owner review the per-source licenses and training rights, add independently sourced Turkish long-form and technical corpora with documented permissions, and then test this reader in the actual Kaggle training job on a small, bounded dataset. Keep candidate shards isolated until the human approves a tokenizer.
+'''
+(OUT/'REPORT.md').write_text(report,encoding='utf-8')
+(OUT/'THROUGHPUT_BENCHMARK.md').write_text('# Throughput Benchmark\n\nSee the measured full-candidate, Zstandard and practical shard-size tables in [REPORT.md](REPORT.md). Detailed machine-readable rows are in `RESULTS.json`, `RESULTS.csv` and `SHARD_SIZE_BENCHMARK.csv`. Measurements are local, warm-cache, CPU-only pilot values. Python tracemalloc excludes native allocations and no Kaggle/production-scale throughput was measured.\n',encoding='utf-8')
+print(f"reports built; {len(audit)} source/license groups; {len(composition)} composition rows")
