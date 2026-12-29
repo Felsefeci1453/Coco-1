@@ -1,0 +1,40 @@
+# Storage Format Comparison — measured pilot
+
+## Measurement setup
+
+The benchmark serialized the same 33,787 accepted training documents into each text format, then independently encoded those exact texts with each frozen tokenizer. There are 3.885M–4.021M candidate tokens. No training/evaluation records were mixed. Files were generated under one temporary directory inside this phase output and deleted after checks. Parquet used PyArrow 27.0.0, Zstandard level 3, row groups of 1,000, dictionary encoding. JSONL used compact UTF-8 JSON with unescaped Unicode. Token IDs used little-endian fixed-width records. Read timing used three repetitions and the median on the same Windows machine; the OS file cache can make repeat reads much faster than cold/network reads.
+
+## Actual sizes and timing
+
+| Candidate | JSONL (MB) | JSONL Zstd (MB) | Parquet Zstd (MB) | Text concatenation (MB) | uint16 (MB) | uint16 Zstd (MB) | uint32 (MB) | index (MB) | Tokenize (s) | Warm JSONL read (s) | Warm Parquet read (s) | Text read (s) | uint16 read (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| HF byte BPE | 39.04 | 9.45 | 8.37 | 17.47 | 7.77 | 5.50 | 15.54 | 0.405 | 8.668 | 0.0441 | 0.0186 | 0.0070 | 0.0026 |
+| SP BPE | 39.04 | 9.45 | 8.37 | 17.47 | 8.02 | 5.63 | 16.04 | 0.405 | 7.589 | 0.0345 | 0.0170 | 0.0063 | 0.0033 |
+| SP Unigram | 39.04 | 9.45 | 8.37 | 17.47 | 8.04 | 5.31 | 16.08 | 0.405 | 2.854 | 0.0352 | 0.0160 | 0.0056 | 0.0021 |
+
+Sizes use decimal MB (bytes / 1,000,000). JSONL and Parquet values are candidate-independent because source records are identical. Timing is descriptive only: this is a small in-memory/cached local benchmark, not a reliable remote-shard throughput claim. All three candidates had 0 document text round-trip failures. All uint16 files round-tripped exactly and Zstandard-compressed bytes decompressed to the exact original uint16 bytes. The tested memory map read first and last token IDs correctly.
+
+## Format-by-format assessment
+
+| Format | Pilot finding | Strength | Trade-off / recommended role |
+|---|---|---|---|
+| Parquet + Zstd | 8.37 MB for all document text + metadata; 0.016–0.019 s warm scan of text column. | Column projection, typed metadata, predicate filtering and row groups; most compact measured text archive here. | Format-library/schema dependency and row-group layout; use as a derived query/index copy, not the only canonical source. |
+| JSONL + Zstd | 9.45 MB, ~2.35–2.43 bytes per token. | Portable, line-record streaming, human-inspectable after decompression, append/shard friendly. | Metadata makes it larger than token files; sequential decompression is simpler than random row access. Good canonical exchange format. |
+| Uncompressed text | Concatenated texts 17.47 MB, excluding boundary index/metadata. | Fast sequential access; minimal codec dependencies. | Without offsets and metadata boundaries are ambiguous; add index; little support for filtering. Preserve only as a derived stream or scratch form. |
+| uint16 token binary, LE | Exactly 2 bytes/token, 7.77–8.04 MB. | Smallest uncompressed fixed-width token representation; direct mmap and efficient GPU/CPU batch slices. | Only valid for token IDs <65,536 and exact tokenizer fingerprint. Requires a boundary index and metadata. This sample max ID was <32,000 for each frozen candidate. |
+| uint32 token binary, LE | Exactly 4 bytes/token, twice uint16. | Works with larger vocabularies/ID spaces and simple integer decoding. | Wasteful for current ~32K candidates. Keep fallback only if future special-ID space exceeds uint16. |
+| uint16 + Zstd | 5.31–5.63 MB; 1.32–1.42 compressed bytes/token, a measured ~29–34% size reduction from raw uint16. | Good transfer/archive compression and checked decompression. | Adds decode CPU and breaks direct mmap of compressed content; decompress into a bounded shard cache before training. Measure throughput on the intended Kaggle CPU/GPU pipeline. |
+
+The token boundary index used 12 bytes/document (`uint64 token_start`, `uint32 token_count`), little-endian. This keeps variable-length documents independently addressable while token arrays remain flat. For safe future scale, also store doc ID, source offsets/metadata and a separate index file, or use a wider count if a single document could exceed `uint32` token count. The pilot did not test extremely long documents.
+
+## Recommendation by purpose
+
+- **Master archive:** retain licensed originals in their original form; keep immutable JSONL/Zstd shards as the portable canonical record stream; build Parquet/Zstd metadata/query indexes as reproducible derivatives. This protects provenance and interoperability.
+- **Training-ready shards:** after tokenizer approval, use flat little-endian uint16 arrays plus a boundary index, manifest and SHA256. This measured as 2 bytes/token and passed ID-range and round-trip checks. Store a Zstd-compressed transfer copy if decode throughput is acceptable. Do not make the current pilot’s uint16 data a released training dataset: it is temporary and tied to candidates under evaluation.
+- **Dataset metadata:** Parquet/Zstd for queryable tables, plus small JSON manifest for version/fingerprint/checksums.
+- **Evaluation data:** separate, immutable train/test namespaces and credentials/paths where feasible. Use the same token binary design only after evaluation split validation.
+- **Long-term backup:** original source objects plus canonical JSONL/Zstd, manifests and checksums on another failure domain; tokenized files can be regenerated only if tokenizer and exact inputs are preserved.
+
+## Limits
+
+No Kaggle or external-drive read test occurred. No 500M-token shard was created, and no actual model training loader was measured. Compression ratios are input-dependent. The output of this storage benchmark is not a tokenizer ranking; identical text formats are expected and token count differences are not used here to select a candidate.

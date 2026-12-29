@@ -1,0 +1,14 @@
+{
+  "tokenizer_sha256": "ec3da135a6d34e558d2bca42fac6e0390545dcb0f3b30c9811a3e74db4a72f73",
+  "paragraphs": 49,
+  "tokens": 2128,
+  "rejected": [
+    {
+      "id": "6102-5",
+      "reason": "note_or_encoding_or_email_pattern"
+    }
+  ],
+  "roundtrip_pass": 49,
+  "training_approved_tokens": 0,
+  "scope": "First paragraph of numbered articles 1–25; not full articles"
+}

@@ -1,0 +1,17 @@
+# Dataset Card — Phase 6.3.3 Pipeline Input
+
+## Source and scope
+
+The only data source opened is the immutable Phase 6.1.3 `release_v6/train.jsonl`, pinned by SHA256 in `RESULTS.json`. Rows are screened for `split=train`; evaluation files and held-out directories are not opened. No additional data was downloaded or added. The 6.3.2 manifest and earlier phase output are untouched.
+
+This is a **conservative metadata-screened pilot input**, not a legal determination or a balanced pretraining corpus. The allowlist is CC0-1.0, Apache-2.0, CC-BY-2.0-FR, CC-BY-3.0 and CC-BY-4.0. A license URL alone was not treated as sufficient. Attribution is required for CC-BY entries. Apache and CC0 records retain source-level attribution when no individual author field was supplied. Share-alike entries and records with missing license evidence are quarantined in the rejection log pending owner review.
+
+## Actual inclusion
+
+The final run's actual accepted/rejected counts and language/domain/source composition are in `RESULTS.json` and `LOGS/`. Candidate token counts differ because the tokenizers are frozen and independent. Tatoeba remains a large sentence-level component; this release must not be called source-diverse or representative for long-form Turkish, even where its exact token share is smaller than its document share. No 10M-token target was forced.
+
+## Provenance and integrity
+
+Each selected record retains source URL, source identifier, license identifier and URL, author/attribution when supplied, work ID, language, primary domain, training split and text SHA256 in the per-document index. Unclear records include the originating line/document, source, license value and rejection reason in `LOGS/rejections.jsonl`.
+
+The original text corpus stays in the prior release; this phase stores hashes and candidate-derived shards only. Candidate fingerprints and file checksums are independent. No language model training, tokenizer training, external upload or final tokenizer selection occurred.

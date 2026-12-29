@@ -1,0 +1,77 @@
+"""Extract opening paragraphs of the first 25 numbered articles for review."""
+import hashlib
+import json
+import re
+from pathlib import Path
+from tokenizers import Tokenizer
+from measure_pilot import BASE, PILOT, TOKENIZER, EXPECTED, Paragraphs
+
+
+def grams(text):
+    words = re.findall(r"\w+", text.casefold())
+    return set(zip(words, words[1:], words[2:]))
+
+
+def main():
+    if hashlib.sha256(TOKENIZER.read_bytes()).hexdigest() != EXPECTED:
+        raise ValueError("Tokenizer özeti uyuşmuyor")
+    tokenizer = Tokenizer.from_file(str(TOKENIZER))
+    manifest = json.loads((PILOT / "download_manifest.json").read_text(encoding="utf-8"))
+    output = BASE / "article_sample_v2"
+    output.mkdir(exist_ok=False)
+    rows, rejected, seen, previous = [], [], set(), []
+    for record in manifest["documents"]:
+        if record["status"] != "downloaded":
+            continue
+        raw = (PILOT / record["file"]).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != record["sha256"]:
+            raise ValueError("Ham dosya özeti uyuşmuyor")
+        parser = Paragraphs()
+        parser.feed(raw.decode("cp1254", errors="strict"))
+        articles = set()
+        for paragraph in parser.paragraphs:
+            match = re.match(r"(?i)^madde\s+(\d+)\s*[-–]", paragraph)
+            if not match or not 1 <= int(match.group(1)) <= 25:
+                continue
+            number = int(match.group(1))
+            key = f"{record['law']}-{number}"
+            if number in articles:
+                rejected.append({"id": key, "reason": "repeated_article_number"})
+                continue
+            articles.add(number)
+            digest = hashlib.sha256(paragraph.encode("utf-8")).hexdigest()
+            if re.search(r"\[\d+\]|\ufffd|[\w.+-]+@[\w.-]+", paragraph):
+                rejected.append({"id": key, "reason": "note_or_encoding_or_email_pattern"})
+                continue
+            if digest in seen:
+                rejected.append({"id": key, "reason": "exact_duplicate"})
+                continue
+            features = grams(paragraph)
+            similarities = [len(features & old) / len(features | old)
+                            for old in previous if features | old]
+            maximum = max(similarities, default=0.0)
+            if maximum >= 0.85:
+                rejected.append({"id": key, "reason": "near_duplicate", "jaccard": maximum})
+                continue
+            ids = tokenizer.encode(paragraph, add_special_tokens=False).ids
+            rows.append({"id": key, "url": record["url"], "text": paragraph,
+                         "sha256": digest, "tokens": len(ids),
+                         "roundtrip": tokenizer.decode(ids, skip_special_tokens=False) == paragraph,
+                         "max_prior_trigram_jaccard": maximum, "approval": "quarantine"})
+            seen.add(digest)
+            previous.append(features)
+    with (output / "sample.jsonl").open("x", encoding="utf-8") as f:
+        for row in rows:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    summary = {"tokenizer_sha256": EXPECTED, "paragraphs": len(rows),
+               "tokens": sum(r["tokens"] for r in rows), "rejected": rejected,
+               "roundtrip_pass": sum(r["roundtrip"] for r in rows),
+               "training_approved_tokens": 0,
+               "scope": "First paragraph of numbered articles 1–25; not full articles"}
+    with (output / "summary.json").open("x", encoding="utf-8") as f:
+        json.dump(summary, f, ensure_ascii=False, indent=2)
+    print(json.dumps(summary, ensure_ascii=True))
+
+
+if __name__ == "__main__":
+    main()

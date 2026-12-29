@@ -1,0 +1,108 @@
+"""Turkish interfaces for local demonstration tools and model providers."""
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox,
+    QFormLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QMessageBox,
+    QPushButton, QVBoxLayout, QWidget)
+
+
+class ToolCenter(QWidget):
+    def __init__(self, registry, enqueue):
+        super().__init__()
+        self.registry, self.enqueue = registry, enqueue
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel("Araç Merkezi", objectName="title"))
+        note = QLabel("Araçlar yalnızca bellekte çalışır. Dosya veya sistem komutu kullanmaz.", objectName="muted")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        self.items = QListWidget()
+        layout.addWidget(self.items, 1)
+        self.detail = QLabel("", objectName="muted")
+        self.detail.setWordWrap(True)
+        layout.addWidget(self.detail)
+        self.enabled = QCheckBox("Araç kullanılabilir")
+        layout.addWidget(self.enabled)
+        self.run = QPushButton("Görev kuyruğuna ekle")
+        layout.addWidget(self.run)
+        self.ids = list(registry.tools)
+        self.items.currentRowChanged.connect(self.refresh_detail)
+        self.enabled.toggled.connect(self.configure)
+        self.run.clicked.connect(self.enqueue_selected)
+        self.refresh()
+
+    def refresh(self):
+        index = max(0, self.items.currentRow())
+        self.items.blockSignals(True)
+        self.items.clear()
+        for ident in self.ids:
+            tool = self.registry.tools[ident]
+            status = "Kullanılabilir" if self.registry.enabled(ident) else "Kapalı"
+            self.items.addItem(f"{tool.category} · {tool.title} · {status} · Simülasyon")
+        self.items.blockSignals(False)
+        self.items.setCurrentRow(index)
+        self.refresh_detail(index)
+
+    def refresh_detail(self, index):
+        valid = 0 <= index < len(self.ids)
+        self.enabled.setEnabled(valid)
+        self.enabled.blockSignals(True)
+        self.enabled.setChecked(valid and self.registry.enabled(self.ids[index]))
+        self.enabled.blockSignals(False)
+        self.run.setEnabled(self.enabled.isChecked())
+        self.detail.setText(self.registry.tools[self.ids[index]].description if valid else "Araç seçilmedi.")
+
+    def configure(self, checked):
+        index = self.items.currentRow()
+        if 0 <= index < len(self.ids):
+            self.registry.configure(self.ids[index], checked)
+            self.refresh()
+
+    def enqueue_selected(self):
+        index = self.items.currentRow()
+        if not 0 <= index < len(self.ids):
+            return
+        ident = self.ids[index]
+        text, ok = QInputDialog.getMultiLineText(self, self.registry.tools[ident].title, "Deneme metni")
+        if ok and text.strip():
+            try:
+                self.enqueue(ident, text.strip())
+            except ValueError as exc:
+                QMessageBox.warning(self, "Görev eklenemedi", str(exc))
+                return
+            self.detail.setText("Deneme görevi kuyruğa eklendi. Görevlerim bölümünden izleyebilirsiniz.")
+
+
+class ModelDialog(QDialog):
+    def __init__(self, registry, parent=None):
+        super().__init__(parent)
+        self.registry = registry
+        self.setWindowTitle("Model yapılandırması")
+        self.resize(470, 250)
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel("Model sağlayıcısı", objectName="title"))
+        self.provider = QComboBox()
+        for ident, provider in registry.providers.items():
+            self.provider.addItem(provider.name, ident)
+        self.provider.setCurrentIndex(self.provider.findData(registry.current().provider_id))
+        form = QFormLayout()
+        form.addRow("Sağlayıcı", self.provider)
+        layout.addLayout(form)
+        self.status = QLabel("", objectName="muted")
+        layout.addWidget(self.status)
+        self.provider.currentIndexChanged.connect(self.refresh_status)
+        self.refresh_status()
+        note = QLabel("Yeni seçim sonraki görevlere uygulanır. Deneme sağlayıcıları gerçek çıkarım yapmaz.", objectName="muted")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Save).setText("Kaydet")
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Vazgeç")
+        buttons.accepted.connect(self.save)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def refresh_status(self, *_):
+        provider = self.registry.get(self.provider.currentData())
+        self.status.setText("Bağlantı · " + provider.connection_status())
+
+    def save(self):
+        self.registry.select(self.provider.currentData())
+        self.accept()

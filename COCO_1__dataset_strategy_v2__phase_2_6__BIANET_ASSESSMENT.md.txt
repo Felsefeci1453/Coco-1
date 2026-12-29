@@ -1,0 +1,9 @@
+# Bianet değerlendirmesi
+
+Karar **CONDITIONAL**. [Derleyicinin sayfası](https://d-ataman.github.io/bianet/) Bianet çevrimiçi gazetesinden 3.214 Türkçe makale ve İngilizce veya Kürtçe cümle hizalamaları bildirir. Derleme CC BY-SA 4.0 olarak sunulur. [OPUS kaydı](https://github.com/Helsinki-NLP/OPUS/blob/main/corpus/Bianet/v1/README) ve [indirme hizmeti](https://opus.nlpl.eu/Bianet.php) XML ve hizalı metin biçimlerini tanımlar.
+
+27 Aralık 2026 tarihinde OPUS v1 İngilizce-Türkçe Moses [arşivinin](https://object.pouta.csc.fi/OPUS-Bianet/v1/moses/en-tr.txt.zip) yalnızca HTTP HEAD başlığı 3.544.116 bayt bildirdi. [OPUS API](https://opus.nlpl.eu/opusapi/?corpus=Bianet&version=v1&preprocessing=moses&source=tr&target=en) 34.770 hizalama çifti ve 581.190 Türkçe token bildirir. Bu OPUS sayımıdır, COCO tokenizer ölçümü değildir. Arşiv indirilmedi.
+
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/legalcode) lisans kapsamındaki malzeme için ticari kullanıma izin verir. Paylaşımda atıf, lisans bağlantısı ve değişiklik bildirimi gerekir. Uyarlanmış malzeme paylaşılıyorsa aynı veya uyumlu lisans koşulları doğabilir. Eğitim ve ağırlıklara etkisi kullanım ve yetki alanına bağlıdır. Lisans bildirimi haber ajansı alıntıları, dış yazarlar ve çeviriler üzerindeki tüm hakları tek tek doğrulamaz. Özel nitelikli kişisel bilgiler ve haber kişilerinin mahremiyeti ayrıca değerlendirilmelidir.
+
+Yayıncı ve çevirmen haklarının kapsamı, dış ajans içerikleri ve belge düzeyindeki izinler netleşmeden pilot edinim önerilmez. Bianet'teki başka yayınlara bu lisans genellenmez.

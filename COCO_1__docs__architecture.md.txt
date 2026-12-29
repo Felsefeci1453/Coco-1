@@ -1,0 +1,9 @@
+# Architecture
+
+COCO-1 compares SentencePiece BPE and Unigram with a Hugging Face byte-level BPE baseline. All candidates consume the same prepared training text and are evaluated on held-out text. This project never trains a language model.
+
+The corpus pipeline validates UTF-8 JSONL, records rejection reasons, samples by stable document hash, deduplicates, and writes manifests. Normalization is explicit and occurs before training and evaluation. SentencePiece uses identity normalization internally, with whitespace preservation enabled. Literal U+2581 is a SentencePiece boundary marker and needs explicit round-trip testing.
+
+PAD, UNK, BOS and EOS occupy IDs 0–3. Conversation markers are user-defined SentencePiece symbols so raw text can encode them atomically. They are reserved in application formats; applications must distinguish trusted message structure from untrusted content. SentencePiece control symbols have different raw-text and decoding behavior. HF special-token handling is tested separately.
+
+Each run uses a new directory. Training records configuration, versions, source hashes and artifact hashes. GGUF requires a concrete model architecture and a compatible converter; tokenizer export alone does not prove GGUF support.

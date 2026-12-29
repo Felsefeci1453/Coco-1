@@ -1,0 +1,80 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtWidgets import QApplication
+from coco_desktop.window import MainWindow
+from coco_desktop.workflow import Repository, MODES, MockModelProvider
+from coco_desktop.queue import APPROVAL, CANCELLED, PAUSED, FAILED
+
+
+class DesktopTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_controls_drive_workflow(self):
+        with tempfile.TemporaryDirectory() as directory:
+            window = MainWindow(Path(directory) / "ui.sqlite")
+            window.mode.setCurrentIndex(2)
+            window.thinking.setChecked(True)
+            window.input.setText("Example")
+            window.send()
+            for _ in range(3):
+                window.advance()
+            self.assertTrue(window.yes.isEnabled())
+            self.assertEqual(window.flow.task["status"], APPROVAL)
+            window.approve()
+            window.advance()
+            window.pause_resume()
+            self.assertEqual(window.flow.task["status"], PAUSED)
+            window.pause_resume()
+            window.stop()
+            self.assertEqual(window.flow.task["status"], CANCELLED)
+            self.assertTrue(window.flow.paused)
+            window.close()
+
+    def test_conversation_persists_after_reopen(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "data.sqlite"
+            repo = Repository(path)
+            ident = repo.new_conversation()
+            repo.message("You", "Hello", ident)
+            repo.close()
+            repo = Repository(path)
+            try:
+                self.assertEqual(repo.messages(ident)[0]["body"], "Hello")
+                self.assertIsNotNone(repo.messages(ident)[0]["created"])
+            finally:
+                repo.close()
+
+    def test_provider_failure(self):
+        class Broken(MockModelProvider):
+            def respond(self, message):
+                raise ValueError("Example failure")
+        with tempfile.TemporaryDirectory() as directory:
+            window = MainWindow(Path(directory) / "ui.sqlite", Broken())
+            window.mode.setCurrentIndex(0)
+            window.input.setText("Hello")
+            window.send()
+            for _ in range(3):
+                window.advance()
+            self.assertEqual(window.flow.task["status"], FAILED)
+            self.assertIn("Example failure", window.flow.task["summary"])
+            window.close()
+
+    def test_window_restart_preserves_history_and_pauses_queue(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "ui.sqlite"
+            first = MainWindow(path)
+            first.input.setText("Queued on first launch")
+            first.send()
+            first.close()
+            second = MainWindow(path)
+            self.assertTrue(second.flow.paused)
+            self.assertIn("Queued on first launch", second.history.toPlainText())
+            self.assertEqual(len(second.flow.queued()), 1)
+            second.close()

@@ -1,0 +1,20 @@
+# Model entegrasyonu
+
+## Mevcut durum
+
+`coco_desktop/models.py` içindeki `BaseModelProvider` sözleşmesi sohbet için `respond`, görünür plan için `plan` ve örnek araç seçimi için `tool_for_step` yöntemlerini tanımlar. `LocalModelProvider` bağlantı durumunu bildiren `connection_status` yöntemini de zorunlu kılar. Gerçek çıkarım arka ucu yoktur.
+
+Standart ve kısa deneme sağlayıcıları yerel simülasyondur. Sağlayıcı seçimi SQLite içinde saklanır. Görev oluşturulurken sağlayıcı kimliği kaydedilir. Düşünme Modu görünür örnek adımlar üretir.
+
+## Yeni yerel sağlayıcı ekleme
+
+1. `LocalModelProvider` sınıfından türeyen bir sağlayıcı oluşturun. Benzersiz bir `provider_id`, Türkçe `name` ve uygun `simulated` değeri tanımlayın.
+2. Sözleşme yöntemlerini uygulayın. Bağlantı durumu Türkçe ve kullanıcı tarafından anlaşılabilir olmalıdır.
+3. Sağlayıcı örneğini `MainWindow(providers=[...])` üzerinden verin. Kayıt defteri sağlayıcıyı seçim ekranına ekler. Kuyruk aynı kimliği kullanır.
+4. Gerekli yerel ayarları `ProviderRegistry.configure` ile kaydedip `configuration` ile okuyabilirsiniz. Bu alan JSON uyumlu ve gizli bilgi içermeyen ayarlar içindir. Sağlayıcıya ayar aktarımı entegrasyonu yapan kodun sorumluluğundadır.
+
+Bu sürümde model yapılandırma ekranı sağlayıcı seçimini ve durumunu gösterir. Arka uca özel ayar düzenleyicisi henüz yoktur. Yerel model dosyası veya çıkarım kütüphanesi paketlenmez.
+
+## Çalıştırma sınırı
+
+Mevcut yöntemler kısa simülasyon çağrıları için eşzamanlıdır. Gerçek çıkarımdan önce ayrı çalışan, iptal ve zaman aşımı yaşam döngüsü ile Qt sinyalleri üzerinden ilerleme aktarımı tasarlanmalı ve doğrulanmalıdır. Uzun çıkarım çağrılarını arayüz iş parçacığında çalıştırmayın. Gerçek araç yürütme bu sözleşmenin parçası değildir.

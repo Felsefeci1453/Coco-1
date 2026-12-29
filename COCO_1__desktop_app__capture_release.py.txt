@@ -1,0 +1,56 @@
+"""Yayın ekran görüntülerini geçici verilerle oluşturur."""
+import os
+import tempfile
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtCore import QCoreApplication, QLibraryInfo, QLocale, QTranslator, Qt
+from PySide6.QtWidgets import QApplication
+from coco_desktop.window import MainWindow, STYLE, app_icon
+
+
+def main():
+    QLocale.setDefault(QLocale("tr_TR"))
+    QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_DontUseNativeDialogs)
+    app = QApplication([])
+    translator = QTranslator(app)
+    if translator.load("qtbase_tr", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+        app.installTranslator(translator)
+    app.setWindowIcon(app_icon())
+    app.setStyleSheet(STYLE)
+    output = Path(__file__).parent / "docs" / "images"
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as directory:
+        window = MainWindow(Path(directory) / "ornek.sqlite")
+        window.show()
+        app.processEvents()
+        window.mode.setCurrentIndex(0)
+        window.thinking.setChecked(True)
+        window.input.setText("Bir proje için kısa bir çalışma planı hazırla.")
+        window.send()
+        window.timer.stop()
+        for _ in range(12):
+            if not window.flow.needs_tick:
+                break
+            window.advance()
+        window.mode.setCurrentIndex(2)
+        window.input.setText("Notlarımın bir özetini simüle et.")
+        window.send()
+        window.timer.stop()
+        for _ in range(5):
+            if not window.flow.needs_tick:
+                break
+            window.advance()
+        app.processEvents()
+        if not window.grab().save(str(output / "sohbet.png")):
+            raise RuntimeError("Sohbet görüntüsü kaydedilemedi.")
+        window.navigate(6, "Araç Merkezi")
+        app.processEvents()
+        if not window.grab().save(str(output / "arac-merkezi.png")):
+            raise RuntimeError("Araç merkezi görüntüsü kaydedilemedi.")
+        window.close()
+        app.processEvents()
+
+
+if __name__ == "__main__":
+    main()

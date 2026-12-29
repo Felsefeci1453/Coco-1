@@ -1,0 +1,36 @@
+"""Offline quality indicators for the quarantined sample, not legal approval."""
+import collections
+import json
+import re
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent
+SOURCE = BASE / "article_sample_v2"
+STOPWORDS = {"ve", "bir", "bu", "ile", "için", "veya", "da", "de", "olan", "olarak", "ise"}
+
+
+def main():
+    rows = [json.loads(line) for line in (SOURCE / "sample.jsonl").read_text(encoding="utf-8").splitlines()]
+    result = []
+    for row in rows:
+        text = row["text"]
+        words = re.findall(r"\w+", text.casefold())
+        hits = sum(word in STOPWORDS for word in words)
+        result.append({"id": row["id"], "turkish_stopword_hits": hits,
+                       "language_indicator": "tr_candidate" if hits >= 2 else "undetermined",
+                       "replacement_character": "\ufffd" in text,
+                       "email_pattern": bool(re.search(r"[\w.+-]+@[\w.-]+", text)),
+                       "turkish_letters": sum(c in "çğıöşüÇĞİÖŞÜ" for c in text)})
+    summary = {"paragraphs": len(result),
+               "language_indicators": dict(collections.Counter(r["language_indicator"] for r in result)),
+               "replacement_character_flags": sum(r["replacement_character"] for r in result),
+               "email_pattern_flags": sum(r["email_pattern"] for r in result),
+               "limitations": "Heuristic only; no full privacy, language or legal verification.",
+               "records": result}
+    with (SOURCE / "quality_indicators.json").open("x", encoding="utf-8") as f:
+        json.dump(summary, f, ensure_ascii=False, indent=2)
+    print(json.dumps({k: v for k, v in summary.items() if k != "records"}))
+
+
+if __name__ == "__main__":
+    main()

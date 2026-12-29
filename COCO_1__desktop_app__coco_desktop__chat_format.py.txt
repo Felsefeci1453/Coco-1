@@ -1,0 +1,53 @@
+"""Qt chat formatting for local Markdown messages."""
+import html
+import keyword
+import re
+from PySide6.QtGui import QTextDocument
+from .i18n import tr, display
+from .browsers import stamp
+
+FENCE = re.compile(r"```([^\n`]*)\n(.*?)```", re.S)
+TOKENS = re.compile(r'(#.*$|"(?:\\.|[^"\\])*"|\x27(?:\\.|[^\x27\\])*\x27|\b\d+(?:\.\d+)?\b|\b[A-Za-z_]\w*\b)', re.M)
+
+def code_html(code, language):
+    parts = []
+    pos = 0
+    for match in TOKENS.finditer(code):
+        parts.append(html.escape(code[pos:match.start()]))
+        word = match.group()
+        color = ("#8194a5" if word.startswith("#") else "#a9d98b" if word[0] in "\"'"
+                 else "#e6ba77" if word[0].isdigit() else "#b8a0ef" if word in keyword.kwlist else "")
+        escaped = html.escape(word)
+        parts.append(f'<span style="color:{color}">{escaped}</span>' if color else escaped)
+        pos = match.end()
+    parts.append(html.escape(code[pos:]))
+    text = "".join(parts).replace("\n", "<br>").replace(" ", "&nbsp;")
+    return '<p style="color:#e1e6ed;background-color:#222833">' + text + '</p>'
+
+def markdown_fragment(text):
+    if not text.strip():
+        return ""
+    doc = QTextDocument()
+    doc.setMarkdown(text)
+    result = doc.toHtml()
+    body = re.search(r"<body[^>]*>(.*?)</body>", result, re.S)
+    return body.group(1) if body else html.escape(text)
+
+def render_message(row):
+    body = display(row["body"]) if row["role"] == "COCO" else row["body"]
+    pieces = []
+    pos = 0
+    for match in FENCE.finditer(body):
+        pieces.append(markdown_fragment(body[pos:match.start()]))
+        pieces.append(code_html(match.group(2), match.group(1)))
+        pos = match.end()
+    pieces.append(markdown_fragment(body[pos:]))
+    title = html.escape(tr(row["role"]) + " · " + stamp(row["created"]))
+    return '<p style="color:#54a997;font-weight:600">' + title + '</p>' + "".join(pieces)
+
+def last_code(rows):
+    for row in reversed(rows):
+        matches = list(FENCE.finditer(row["body"]))
+        if matches:
+            return matches[-1].group(2)
+    return None

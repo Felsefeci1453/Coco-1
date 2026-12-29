@@ -1,0 +1,7 @@
+# Design decisions
+
+The experiment compares identity, NFC and NFKC externally. NFC is a plausible default for natural text, while identity preserves exact code points. NFKC may change mathematical and code notation, so results must be reviewed before choosing it. No case folding or accent removal is applied.
+
+SentencePiece BPE and Unigram use byte fallback. Byte-level BPE uses a complete byte alphabet instead. Both consume vocabulary capacity. SentencePiece user-defined conversation markers are atomic and decode literally; control symbols such as BOS and EOS are inserted by ID and normally decode to empty strings. HF wrappers can differ in treatment of special tokens.
+
+Vocabulary size affects embedding parameters approximately by V × d for tied embeddings, or 2 × V × d for untied input/output matrices. Compare token efficiency against this cost after selecting a model width. No final tokenizer is chosen automatically.

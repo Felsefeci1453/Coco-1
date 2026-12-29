@@ -1,0 +1,205 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtWidgets import QApplication
+from coco_desktop.workflow import MODES, Repository, MockModelProvider
+from coco_desktop.queue import (TaskQueue, QUEUED, PLANNING, RUNNING, APPROVAL,
+                               PAUSED, COMPLETED, FAILED, CANCELLED)
+from coco_desktop.window import MainWindow, SettingsDialog
+
+
+class QueueTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.path = Path(self.temp.name) / "queue.sqlite"
+        self.repo = Repository(self.path)
+        self.q = TaskQueue(self.repo)
+
+    def tearDown(self):
+        self.repo.close()
+        self.temp.cleanup()
+
+    def drain(self):
+        for _ in range(100):
+            if not self.q.needs_tick:
+                return
+            self.q.tick()
+        self.fail("Queue did not settle")
+
+    def test_reorder_and_sequential_completion(self):
+        a = self.q.start("First", MODES[0], False)
+        b = self.q.start("Second", MODES[0], False)
+        self.q.move(b, -1)
+        self.assertEqual([t["id"] for t in self.q.queued()], [b, a])
+        self.q.tick()
+        self.assertEqual(self.q.get(b)["status"], PLANNING)
+        self.assertEqual(self.q.get(a)["status"], QUEUED)
+        self.drain()
+        self.assertEqual(self.q.get(a)["status"], COMPLETED)
+        self.assertEqual(self.q.get(b)["status"], COMPLETED)
+        self.assertLessEqual(self.q.get(b)["finished"], self.q.get(a)["started"])
+
+    def test_pause_queue_and_individual_task(self):
+        a = self.q.start("Work", MODES[0], True)
+        self.q.pause_queue(True)
+        self.q.tick()
+        self.assertEqual(self.q.get(a)["status"], QUEUED)
+        self.q.pause_queue(False)
+        self.q.tick()
+        self.q.tick()
+        self.q.pause()
+        self.assertEqual(self.q.get(a)["status"], PAUSED)
+        self.q.tick()
+        self.assertEqual(self.q.get(a)["index"], 0)
+        self.q.resume()
+        self.drain()
+        self.assertEqual(self.q.get(a)["status"], COMPLETED)
+
+    def test_approval_and_rejection(self):
+        a = self.q.start("Review", MODES[2], True)
+        self.drain()
+        self.assertEqual(self.q.get(a)["status"], APPROVAL)
+        self.q.approve()
+        self.q.tick()
+        self.drain()
+        self.q.reject()
+        self.assertEqual(self.q.get(a)["status"], CANCELLED)
+        events = self.repo.events(a)
+        self.assertIn("User approved simulated step", events)
+        self.assertIn("User rejected simulated step", events)
+        self.assertEqual([a["decision"] for a in self.q.get(a)["approvals"]],
+                         ["approved", "rejected"])
+
+    def test_autonomous_simulation_requests_second_step(self):
+        a = self.q.start("Review", MODES[1], True)
+        self.drain()
+        self.assertEqual(self.q.get(a)["status"], APPROVAL)
+        self.assertEqual(self.q.get(a)["index"], 1)
+        self.q.approve()
+        self.drain()
+        self.assertEqual(self.q.get(a)["status"], COMPLETED)
+        self.assertEqual(len(self.q.get(a)["tool_calls"]), 3)
+
+    def test_global_stop_and_explicit_resume(self):
+        a = self.q.start("Active", MODES[0], True)
+        b = self.q.start("Pending", MODES[0], False)
+        self.q.tick()
+        self.q.emergency_stop()
+        self.assertEqual(self.q.get(a)["status"], CANCELLED)
+        self.assertEqual(self.q.get(b)["status"], CANCELLED)
+        c = self.q.start("Later", MODES[0], False)
+        self.q.tick()
+        self.assertEqual(self.q.get(c)["status"], QUEUED)
+        self.q.pause_queue(False)
+        self.drain()
+        self.assertEqual(self.q.get(c)["status"], COMPLETED)
+
+    def test_cancel_and_delete_pending(self):
+        a = self.q.start("Cancel", MODES[0], False)
+        b = self.q.start("Delete", MODES[0], False)
+        self.q.cancel(a)
+        self.q.delete(b)
+        self.assertEqual(self.q.get(a)["status"], CANCELLED)
+        self.assertIsNone(self.q.get(b))
+        self.assertEqual(self.repo.events(b), [])
+
+    def test_failure_and_history(self):
+        a = self.q.start("!fail example", MODES[0], False)
+        self.drain()
+        task = self.q.get(a)
+        self.assertEqual(task["status"], FAILED)
+        self.assertIsNotNone(task["finished"])
+        self.assertIn("Simulated tool failure", task["summary"])
+        self.assertTrue(self.repo.history_events(a))
+        self.assertIn("error", task["tool_calls"][0])
+
+    def test_database_backup(self):
+        self.q.start("Saved task", MODES[0], False)
+        backup = Path(self.temp.name) / "backup.sqlite"
+        self.repo.backup_to(backup)
+        with self.assertRaises(FileExistsError):
+            self.repo.backup_to(backup)
+        copy = Repository(backup)
+        try:
+            self.assertEqual(copy.tasks()[0]["objective"], "Saved task")
+        finally:
+            copy.close()
+
+    def test_restart_marks_active_failed_and_preserves_pending(self):
+        a = self.q.start("Active", MODES[0], True)
+        b = self.q.start("Pending", MODES[0], False)
+        self.q.tick()
+        self.repo.close()
+        self.repo = Repository(self.path)
+        self.q = TaskQueue(self.repo)
+        self.assertEqual(self.q.get(a)["status"], FAILED)
+        self.assertEqual(self.q.get(b)["status"], QUEUED)
+        self.assertTrue(self.q.paused)
+        self.q.pause_queue(False)
+        self.drain()
+        self.assertEqual(self.q.get(b)["status"], COMPLETED)
+
+    def test_shutdown_pauses_pending(self):
+        self.q.start("Pending", MODES[0], False)
+        self.q.shutdown()
+        self.assertTrue(self.q.paused)
+
+    def test_custom_provider(self):
+        class Custom(MockModelProvider):
+            def respond(self, message):
+                return "Custom result"
+        self.q = TaskQueue(self.repo, Custom())
+        a = self.q.start("Hello", MODES[0], False)
+        self.drain()
+        self.assertEqual(self.q.get(a)["summary"], "Custom result")
+
+    def test_legacy_conversation_and_memory(self):
+        ident = self.repo.new_conversation()
+        self.q.start("Hello", MODES[0], False, ident)
+        self.drain()
+        self.assertEqual(len(self.repo.messages(ident)), 2)
+        self.repo.save_memory("Preference")
+        memory = self.repo.memories()[0]
+        self.repo.save_memory("Updated", memory["id"])
+        self.assertEqual(self.repo.memories()[0]["body"], "Updated")
+        self.repo.delete_memory(memory["id"])
+        self.assertEqual(self.repo.memories(), [])
+
+
+class BrowserTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_navigation_and_history_filters(self):
+        with tempfile.TemporaryDirectory() as directory:
+            w = MainWindow(Path(directory) / "ui.sqlite")
+            w.new_chat()
+            w.input.setText("First task")
+            w.send()
+            w.navigate(2)
+            self.assertEqual(w.task_browser.items.count(), 1)
+            w.task_browser.search.setText("missing")
+            self.assertEqual(w.task_browser.items.count(), 0)
+            w.task_browser.search.setText("First")
+            self.assertIn("First task", w.task_browser.detail.toPlainText())
+            w.task_browser.toggle()
+            self.assertTrue(w.flow.paused)
+            w.navigate(1)
+            self.assertGreaterEqual(w.conversations.items.count(), 2)
+            w.close()
+
+    def test_settings_persistence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            w = MainWindow(Path(directory) / "ui.sqlite")
+            dialog = SettingsDialog(w.repo)
+            dialog.theme.setCurrentIndex(dialog.theme.findData("Light"))
+            dialog.notifications.setChecked(False)
+            dialog.finish()
+            self.assertEqual(w.repo.setting("theme"), "Light")
+            self.assertFalse(w.repo.setting("notifications"))
+            w.close()

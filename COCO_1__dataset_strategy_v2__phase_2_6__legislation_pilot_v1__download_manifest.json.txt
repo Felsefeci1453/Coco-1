@@ -1,0 +1,31 @@
+{
+  "utc": "2026-12-27T21:02:40.473478+00:00",
+  "documents": [
+    {
+      "law": "4721",
+      "url": "https://www.mevzuat.gov.tr/MevzuatMetin/1.5.4721.htm",
+      "status": "downloaded",
+      "approval": "quarantine",
+      "evidence": "5846 madde 31",
+      "content_type": "text/html",
+      "last_modified": "Fri, 06 Nov 2026 09:01:33 GMT",
+      "file": "4721.html",
+      "bytes": 1451532,
+      "sha256": "e12000cecba058a174c02cc7220f10a43e2dcc7f0da9f5a80de34fd129303bb8"
+    },
+    {
+      "law": "6102",
+      "url": "https://www.mevzuat.gov.tr/MevzuatMetin/1.5.6102.htm",
+      "status": "downloaded",
+      "approval": "quarantine",
+      "evidence": "5846 madde 31",
+      "content_type": "text/html",
+      "last_modified": "Mon, 21 Dec 2026 08:47:46 GMT",
+      "file": "6102.html",
+      "bytes": 2908042,
+      "sha256": "2c96a4a0608b6dcb6a041a6fbb9f0c3a4be7578acb4b315aaa18481a0f8ed29c"
+    }
+  ],
+  "physical_free_bytes": 116926304256,
+  "training_approved_tokens": 0
+}

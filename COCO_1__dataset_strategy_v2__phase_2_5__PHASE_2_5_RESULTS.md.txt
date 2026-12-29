@@ -1,0 +1,23 @@
+# COCO-1 Phase 2.5 sonuçları
+
+## Durum
+
+Önceki aşamalardan 12 ayrı karantina kimliği incelendi. Her biri için [insan inceleme paketi](QUARANTINE_HUMAN_REVIEW_PACKETS.md) hazırlandı. Hiçbir belge eğitim için onaylanmadı. Önceki raporlarda Phase 2.4 için 227.428, Phase 2.3 batch_005 için 32.582 aday token kaydedilmişti. Bunlar benzersiz ve lisanslı eğitim tokenları değildir. Eski partiler örtüştüğü için tüm partiler toplanmadı.
+
+Bu aşamada yeni veri indirilmedi, yeni token ölçümü yapılmadı. Eğitim için onaylı token sayısı 0. Toplam benzersiz ve hakları doğrulanmış token arzı belirlenmedi. 150 milyar hedefi eğitimde işlenen token sayısıdır. Bu hedefin gerçekleştirilebilirliği mevcut kanıtla doğrulanmadı.
+
+## Kaynak keşfi
+
+[Kaynak kataloğu](SCALABLE_TURKISH_SOURCE_CATALOG.csv) büyük web derlemelerini, açık eğitim metinlerini, teknik belgeleri, akademik yayınları ve konuşma adaylarını ayrı değerlendirir. Kaynak yayıncısının beyanı, her belgenin haklarının doğrulandığı anlamına gelmez. [Lisans kanıtı](LICENSE_EVIDENCE_REPORT.md) ve [token arzı](TOKEN_SUPPLY_FORECAST.md) raporları bu ayrımı açıklar.
+
+## Edinim ve depolama
+
+Sınırlı, devam edilebilir ve SHA256 doğrulamalı aktarım aracı hazırlandı. Bu araç eğitim onayı üretmez. [Plan](STORAGE_AND_ACQUISITION_PLAN.md) ve [disk ölçümü](STORAGE_SNAPSHOT.json) mantıksal bütçeyi fiziksel diskten ayırır.
+
+27 Aralık 2026 UTC ölçümünde fiziksel boş alan 112.869.830.656 bayt, 10 GB rezerv sonrası 102.869.830.656 bayttır. Aşama dizinlerinin mantıksal toplamı 13.268.687 bayt, 80 GB edinim sınırından kalan 79.986.731.313 bayttır. Ölçüm anındaki yeni rapor boyutları değiştikçe bu değer de değişir. Tüm proje ve diğer uygulamaların dosyaları mantıksal toplama dahil değildir.
+
+## Doğrulama ve sınırlar
+
+Altı çevrimdışı aktarım testi geçti. Gerçek ağ aktarımı ve büyük arşiv işleme çalıştırılmadı. Kaynak düzeyindeki incelemeler belge düzeyinde hukuki izin yerine geçmez. Kişisel veri taraması yalnız sınırlı e-posta örüntüsünü kapsar. Telif, üçüncü taraf içerik ve izin kapsamı için insan kararı beklenmektedir.
+
+B3, tokenizer ve önceki aşama dosyaları değiştirilmedi. Model eğitimi veya GPU testi başlatılmadı. [Sonraki adımlar](NEXT_PHASE_RECOMMENDATIONS.md) incelenmiş kaynaklardan kontrollü edinim önerir.

@@ -1,0 +1,71 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtWidgets import QApplication
+from coco_desktop.workflow import Repository
+from coco_desktop.workspace_editor import WorkspaceEditor, TextHistory, read_text, difference
+
+
+class WorkspaceEditorTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_create_edit_restore_history(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            repo = Repository(root / "data.sqlite")
+            try:
+                history = TextHistory(repo)
+                path = root / "örnek.txt"
+                history.save(path, "İlk sürüm\n", "Oluşturma")
+                first = repo.file_versions()[0]["id"]
+                history.save(path, "İkinci sürüm\n", "Düzenleme")
+                self.assertEqual(read_text(path), "İkinci sürüm\n")
+                history.restore(first)
+                self.assertEqual(read_text(path), "İlk sürüm\n")
+                self.assertEqual(repo.file_versions()[0]["action"], "Geri yükleme")
+                self.assertGreaterEqual(len(repo.file_versions()), 4)
+            finally:
+                repo.close()
+
+    def test_diff_contains_changes(self):
+        diff = difference("önce\n", "sonra\n", "örnek.txt")
+        self.assertIn("-önce", diff)
+        self.assertIn("+sonra", diff)
+
+    def test_versions_survive_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            db = root / "data.sqlite"
+            repo = Repository(db)
+            TextHistory(repo).save(root / "not.txt", "Merhaba", "Oluşturma")
+            repo.close()
+            repo = Repository(db)
+            try:
+                self.assertEqual(repo.file_version(repo.file_versions()[0]["id"])["body"], "Merhaba")
+            finally:
+                repo.close()
+
+    def test_editor_lists_selected_folder(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            folder = root / "proje"
+            folder.mkdir()
+            (folder / "not.txt").write_text("Örnek", encoding="utf-8")
+            repo = Repository(root / "data.sqlite")
+            repo.set_setting("project_folders", [str(folder)])
+            editor = WorkspaceEditor(repo)
+            try:
+                self.assertEqual(editor.file_list.count(), 1)
+                editor.file_list.setCurrentRow(0)
+                editor.open_item()
+                self.assertEqual(editor.editor.toPlainText(), "Örnek")
+                editor.search.setText("bulunmayan")
+                self.assertEqual(editor.file_list.count(), 0)
+            finally:
+                editor.reject()
+                repo.close()

@@ -1,0 +1,65 @@
+# Proposed Training Shard Specification
+
+## Initial size proposal
+
+Use 500,000,000 tokens per shard as an initial operational proposal, not a hard requirement. Pilot storage is exactly two bytes per token for uint16, so an uncompressed 500M-token file is 1,000,000,000 bytes (~0.93 GiB). The measured Zstandard size projects to about 660–710 MB for this source; actual mixture/compression must be measured. The measured index rate projects to about 52 MB, but document length distribution could change that. A practical target is one shard small enough to download, validate, cache and recover as a unit. Reduce to 100M–250M tokens if Kaggle input/output, memory, upload, validation or restart limits make 500M awkward.
+
+## Required shard fields
+
+Each immutable manifest entry must contain:
+
+```json
+{
+  "shard_id": "train-vNN-<category>-000123",
+  "dataset_version": "vNN",
+  "split": "train",
+  "category": "language/domain mixture label",
+  "source_version": "source release and source manifest hash",
+  "tokenizer_fingerprint": "sha256 of exact tokenizer artifact/config/special IDs",
+  "format": "uint16-le + document-index-v1",
+  "token_count": 500000000,
+  "document_count": 0,
+  "token_file_bytes": 1000000000,
+  "index_file_bytes": 0,
+  "token_file_sha256": "...",
+  "index_file_sha256": "...",
+  "created_utc": "ISO-8601 UTC",
+  "validation_status": "validated",
+  "validation": ["id-range", "bounds", "document-roundtrip-sample", "sha256"]
+}
+```
+
+Also keep a document manifest that lists document IDs, input text hashes, work/translation group IDs, license/source IDs, split and token start/count. This allows provenance, overlap checks and targeted recovery. Never put private credentials in the manifest.
+
+## Layout
+
+```text
+dataset-vNN/
+  train/<category>/<shard_id>.u16le
+  train/<category>/<shard_id>.index
+  train/<category>/<shard_id>.manifest.json
+  evaluation/<benchmark>/<shard_id>...        # separate version/path
+  manifests/train-manifest.jsonl
+  manifests/evaluation-manifest.jsonl
+  manifests/SHA256SUMS
+```
+
+Evaluation is not simply a label in a shared file tree: it must not be passed to the training input loader. Keep source-held-out data and benchmark material in independent manifests and Kaggle Dataset versions. Verify document, work, source and translation-group non-overlap before publishing a release.
+
+## Resume-safe generation protocol
+
+1. Pin input dataset version and SHA256 manifest, deterministic ordering/seed, tokenizer artifact hash, special IDs, encoding options and shard target.
+2. Before starting, inspect completed-shard manifest. Reuse a shard only if both file checksums, declared token/document counts, tokenizer fingerprint and dataset version match.
+3. Build the next shard under a unique `.partial` name. Track the last fully serialized document boundary in a small journal. If interrupted, discard/replay only the uncommitted tail or resume from a validated document boundary; do not append blindly to an unverified stream.
+4. Validate ID range and dtype, index monotonicity/bounds, end offset equals token count, document text round-trip on the required validation sample, and SHA256. Run full round-trip where throughput allows before promotion.
+5. Flush and close files, write manifest to a temporary path, then atomically rename completed data/index/manifest. Only the final manifest entry marks the shard complete.
+6. On restart, delete only this process’s incomplete `.partial` files after validating their task-specific naming; never delete unrelated data. Preserve logs and rejection records.
+7. Periodically rescan all completed hashes and verify aggregate document counts and split separation.
+
+## Resource-aware operation
+
+One sequential worker is the initial safe setting. Check both persistent-output and scratch free bytes before materializing a shard. A 500M uint16 shard plus temporary data and buffers needs more than its 1 GB final file; reserve at least 2–3 GB per active writer until a real pipeline benchmark gives a safer bound. For compressed input, keep the compressed source and temporary uncompressed shard inside the bound. Checkpoint task state and completed shard IDs to durable storage, not ephemeral Kaggle scratch.
+
+## Benchmark status
+
+The Phase 6.3.2 pilot measured a 12-byte-per-document little-endian index and tested memory-map first/last token access, but did not create a 500M-token shard, interrupt/resume production-scale processing or benchmark Kaggle. The 500M proposal therefore remains unvalidated at deployment scale.

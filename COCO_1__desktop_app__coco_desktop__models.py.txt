@@ -1,0 +1,100 @@
+"""Replaceable local-only model provider contracts."""
+from abc import ABC, abstractmethod
+
+
+class BaseModelProvider(ABC):
+    provider_id = ""
+    name = ""
+    simulated = False
+
+    @abstractmethod
+    def respond(self, message: str) -> str:
+        """Return a conversation response."""
+
+    @abstractmethod
+    def plan(self, message: str, thinking: bool) -> list[str]:
+        """Return concise, visible execution steps."""
+
+    def connection_status(self):
+        return "Sağlayıcı hazır"
+
+    def tool_for_step(self, step):
+        return "simulate_step"
+
+
+class LocalModelProvider(BaseModelProvider):
+    """Extension contract for a future local backend. No backend is bundled."""
+
+    @abstractmethod
+    def connection_status(self) -> str:
+        """Return a user-facing connection status."""
+
+
+class MockModelProvider(BaseModelProvider):
+    provider_id = "mock"
+    name = "Standart deneme modeli · simülasyon"
+    simulated = True
+
+    def connection_status(self):
+        return "Yerel simülasyon hazır"
+
+    def respond(self, message):
+        return f"Simulated response: {message}"
+
+    def plan(self, message, thinking):
+        if thinking:
+            return ["Review the objective", "Produce a simulated result",
+                    "Validate the simulated result"]
+        return ["Produce a simulated response"]
+
+    def tool_for_step(self, step):
+        return {"Produce a simulated result": "preview_text",
+                "Validate the simulated result": "count_words"}.get(step, "simulate_step")
+
+
+class CompactMockProvider(MockModelProvider):
+    provider_id = "mock_compact"
+    name = "Kısa yanıt modeli · simülasyon"
+
+    def respond(self, message):
+        return "Kısa simülasyon yanıtı: " + " ".join(message.split()[:12])
+
+
+class ProviderRegistry:
+    """Registry of explicitly supplied local providers."""
+    def __init__(self, repo, additional=()):
+        self.repo = repo
+        self.providers = {}
+        for provider in (MockModelProvider(), CompactMockProvider(), *additional):
+            self.register(provider)
+
+    def register(self, provider):
+        if not isinstance(provider, BaseModelProvider) or not provider.provider_id:
+            raise ValueError("Geçerli bir model sağlayıcısı gerekli.")
+        if provider.provider_id in self.providers:
+            raise ValueError("Model sağlayıcısı zaten kayıtlı.")
+        self.providers[provider.provider_id] = provider
+
+    def configuration(self, ident):
+        self.get(ident)
+        return self.repo.setting("model_config:" + ident, {})
+
+    def configure(self, ident, options):
+        self.get(ident)
+        if not isinstance(options, dict):
+            raise ValueError("Model yapılandırması bir sözlük olmalıdır.")
+        self.repo.set_setting("model_config:" + ident, options)
+
+    def current(self):
+        return self.providers.get(self.repo.setting("model_provider", "mock"), self.providers["mock"])
+
+    def select(self, ident):
+        if ident not in self.providers:
+            raise ValueError("Model sağlayıcısı bulunamadı.")
+        self.repo.set_setting("model_provider", ident)
+        return self.providers[ident]
+
+    def get(self, ident):
+        if ident not in self.providers:
+            raise ValueError("Görevin model sağlayıcısı bulunamadı.")
+        return self.providers[ident]

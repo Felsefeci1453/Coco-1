@@ -1,0 +1,39 @@
+"""Kaynak keşfi kayıtlarını CSV biçiminde yazar. Hiçbir veri indirmez."""
+import csv
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+FIELDS = ["id", "kaynak", "alan", "kanit_url", "lisans_beyani", "kapsam",
+          "kaynak_olcegi", "olcek_turu", "dogrulanmis_coco_egitim_token", "karar", "sonraki_adim", "tarih"]
+ROWS = [
+    ("bianet", "Bianet paralel haber derlemi", "Türkçe-İngilizce-Kürtçe haber", "https://d-ataman.github.io/bianet/", "CC BY-SA 4.0", "Derlem beyanı; haberlerde alıntı ve kişisel veri ayrı incelenmeli", "3214 Türkçe makale ve hizalı çeviriler", "Derlem yayıncısı", "", "Karantina adayı", "Çeviri hakları, atıf ve haber bazlı istisnaları doğrula"),
+    ("mevzuat", "Mevzuat Bilgi Sistemi", "Resmî mevzuat", "https://mevzuat.gov.tr/hakkimizda", "5846 madde 31 kapsamı değerlendirilmeli", "Resmen yayımlanan sayılı metinler için serbest yararlanma hükmü; editoryal ekler ve kişisel veriler hariç ayrıca incelenir", "", "Ölçülmedi", "", "Koşullu keşif", "Resmî metni sürüm ve madde bazında eşleştir; toplu erişim koşullarını doğrula"),
+    ("macocu_tr", "MaCoCu-tr 2.0", "Türkçe web", "https://www.clarin.si/repository/xmlui/handle/11356/1802", "CC0 1.0", "Derleme beyanı; özgün web sayfalarının hakları ayrıca belirsiz", "15961125 metin; 4344850253 sözcük; 15.07 GB arşiv", "CLARIN kaydı", "", "Karantina adayı", "URL bazlı hak kanıtı ve kişisel veri ayıklaması; büyük arşivi indirmeden önce kapsam incelemesi"),
+    ("macocu_tr_en", "MaCoCu-tr-en 2.0", "Türkçe-İngilizce paralel", "https://www.clarin.si/repository/xmlui/handle/11356/1816", "CC0 1.0", "Derleme beyanı; web kaynaklarının hakları ayrıca incelenmeli", "1646739 giriş; 89231511 sözcük; cümle arşivi 611.89 MB", "CLARIN kaydı", "", "Karantina adayı", "Kaynak URL ve çeviri haklarını eşleştir; alternatif biçimleri birlikte sayma"),
+    ("python_tr", "Python Türkçe belgeleri", "Programlama", "https://github.com/python/python-docs-tr", "Katkılar CC0; Python belgeleri PSF License v2", "Çeviri katkı anlaşması ve kaynak belgenin lisansı ayrı", "", "Ölçülmedi", "", "Ön inceleme", "Tek sürüm dalı seç; dosya lisanslarını ve üçüncü taraf örnekleri kontrol et"),
+    ("ut_oer", "Her Şey Bir Merhaba ile Başlar!", "Türkçe eğitim", "https://merhaba.coerll.utexas.edu/wp-content/uploads/Her-Sey-Bir-Merhaba-ile-Baslar-Turkish-OER-Textbook.pdf", "CC BY-SA 4.0", "Jeannette Okur ders kitabı beyanı; dış metin ve görseller ayrı", "", "Ölçülmedi", "", "Ön inceleme", "Ünite ve üçüncü taraf atıflarını ayır; paylaşım koşullarını değerlendir"),
+    ("uluturkad", "ULUTÜRKAD", "Türkoloji makaleleri", "https://dergipark.org.tr/tr/pub/uluturkad/page/21348", "CC BY 4.0 dergi beyanı", "Makale sürümü ve istisnalar ayrı doğrulanmalı", "", "Ölçülmedi", "", "Ön inceleme", "OAI üstverisiyle makale listesi oluştur; PDF lisansını tek tek doğrula"),
+    ("dergipark_oai", "DergiPark OAI-PMH", "Bilim ve teknik", "https://dergipark.org.tr/api/public/oai/", "Dergiye ve makaleye göre değişir", "OAI erişimi içerik lisansı değildir", "", "Ölçülmedi", "", "Koşullu keşif", "Makale düzeyinde CC BY/CC0 kanıtı ara; NC/ND ve belirsiz kayıtları ayır"),
+    ("wikipedia_tr", "Türkçe Vikipedi dökümleri", "Ansiklopedi", "https://dumps.wikimedia.org/trwiki/", "CC BY-SA 4.0 ve koşullara göre GFDL", "Katkıcı metni, alıntılar ve medya ayrı", "", "Ölçülmedi", "Koşullu keşif", "Sürüm ve SHA/MD5 kaydı seç; sayfa geçmişi ve atıfları koru"),
+    ("wikisource_tr", "Türkçe Vikikaynak dökümleri", "Edebiyat", "https://dumps.wikimedia.org/trwikisource/", "Eser ve katkı bazında", "Edisyon, çeviri ve katkıcı hakları ayrı", "", "Ölçülmedi", "", "Koşullu keşif", "Taranmış özgün nüsha ve eser bazlı hak kanıtı olmadan alma"),
+    ("real_turnturk", "Real-TurnTurk", "Doğal konuşma", "https://huggingface.co/datasets/tugrulbayrak/Real-TurnTurk", "Apache 2.0 veri kartı beyanı", "Metin, ses ve görüntü izinlerinin kapsamı ayrıca doğrulanmalı", "2.49 bin metin satırı", "Veri görüntüleyici", "", "Karantina adayı", "Katılımcı rızası ve yalnız metin kullanımını doğrula; ses/görüntü indirme"),
+    ("tuba", "TÜBA Açık Ders, Para Teorisi ve Politikası I", "Eğitim", "https://acikders.tuba.gov.tr/pluginfile.php/4392/mod_resource/content/%202/hafta01-para-%28s1%2C1%29.pdf", "CC BY-NC-SA 3.0 belge beyanı", "Ticari olmayan kullanım kısıtı", "", "Ölçülmedi", "", "Beklet", "Ticari kapsam veya ayrı izin netleşmeden genel eğitim havuzuna alma"),
+    ("mader", "Mantık Araştırmaları Dergisi", "Mantık", "https://dergipark.org.tr/tr/pub/mader/page/22103", "CC BY-NC-ND dergi beyanı", "Ticari kullanım ve uyarlama kısıtları", "", "Ölçülmedi", "", "Beklet", "Ayrı izin veya uygun başka kaynak gerekli"),
+    ("omer", "Ömer Seyfettin eserleri", "Türkçe edebiyat", "https://tr.wikisource.org/wiki/Yazar:Ömer_Seyfettin", "Özgün eser için süre incelemesi gerekli", "Modern edisyon ve çeviri ayrı", "", "Ölçülmedi", "", "Koşullu keşif", "TDK ölüm tarihi, 5846 madde 27 ve özgün baskı taramasını eser bazında eşleştir"),
+    ("ozgur", "Özgür Yayınları örnek eserleri", "Eğitim ve bilim", "https://doi.org/10.58830/ozgur.pub1295", "İncelenen eserlerde CC BY 4.0", "Yalnız bildirimi doğrulanan eserler; tüm katalog için geçerli değil", "İki pilot eser 185013 aday token", "Önceki yerel ölçüm", "", "Karantina adayı", "Bölüm hakları ve kişisel veriler çözümlenmeden onaylama"),
+]
+
+
+def main():
+    out = ROOT / "SCALABLE_TURKISH_SOURCE_CATALOG.csv"
+    with out.open("x", encoding="utf-8-sig", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(FIELDS)
+        for row in ROWS:
+            if len(row) == 10:
+                row = row[:8] + ("",) + row[8:]
+            writer.writerow((*row, "2026-12-27"))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,129 @@
+# COCO-1 Phase 6.3.3 — Resumable Shard Pipeline Validation Report
+
+## Outcome
+
+Implemented and exercised a candidate-isolated, resumable uint16 little-endian shard pipeline using only the Phase 6.1.3 training split. No held-out/evaluation file was opened, no dataset was downloaded or uploaded, no model or tokenizer was trained, and no final tokenizer was selected. The 500M-token shard size remains a design proposal; this local run used 250,000-token shards and a separate 3,000-document benchmark at 25,000 and 100,000-token targets.
+
+The source filter retained **30,043 documents** and quarantined **4,139** records. Candidate totals: HF BPE **1,996,056**, SentencePiece BPE **2,057,813**, Unigram **2,063,304** tokens. The 10M target was not achieved. No suitable additional sources were imported in this phase; the existing release is the only corpus input. This remains a pilot, not a broad or production pretraining corpus.
+
+## Source and licensing audit
+
+Rows had to be explicitly in `train`, use an allowlisted CC0/Apache/CC-BY license identifier with URL, and have required contributor attribution for CC-BY. Apache/CC0 records without per-document authors retain a source-level attribution statement. These are metadata checks against the source release; **they are not independent legal verification or owner clearance**. The full input-by-source/license counts and review statuses are in `LOGS/source_license_audit.csv`; each excluded row and reason is in `LOGS/rejections.jsonl`.
+
+| Rejection reason | Documents |
+|---|---:|
+| license_not_in_conservative_allowlist | 2,215 |
+| missing_contributor_attribution | 1,924 |
+
+For HF byte BPE, Tatoeba represents **11.39% of tokens** (and 23,589 of 30,043 documents). Its short sentence length means document share and token share differ. OASST and AYA add conversation/instruction material. The long-form/books and technical categories remain small or absent; do not describe this mixture as representative.
+
+### HF BPE language counts
+
+| Language | Documents | Tokens |
+|---|---:|---:|
+| tr | 20,546 | 1,459,654 |
+| en | 7,040 | 340,966 |
+| es | 666 | 118,156 |
+| ru | 160 | 32,911 |
+| de | 775 | 26,432 |
+| fr | 856 | 17,937 |
+
+### HF BPE primary-domain counts
+
+| Primary domain | Documents | Tokens |
+|---|---:|---:|
+| academic_humanities | 274 | 727,388 |
+| conversation_instruction | 2,938 | 459,045 |
+| books_longform | 104 | 293,508 |
+| instruction | 3,040 | 228,425 |
+| parallel_translation | 23,589 | 227,311 |
+| literature_other | 12 | 34,111 |
+| conversation | 86 | 26,268 |
+
+### HF BPE source counts
+
+| Source | Documents | Tokens |
+|---|---:|---:|
+| oasst1 | 2,938 | 459,045 |
+| nexlib_muteferrika | 116 | 327,619 |
+| aya_dataset | 3,040 | 228,425 |
+| tatoeba | 23,589 | 227,311 |
+| journal_nesir | 45 | 130,940 |
+| journal_turkad | 29 | 79,161 |
+| journal_turk_dunyasi_ve_turkce_ogretimi | 26 | 58,192 |
+| journal_tdei | 20 | 57,640 |
+| journal_ijesos | 24 | 53,346 |
+| journal_sosyal_gelisim | 18 | 45,751 |
+| journal_jomra | 17 | 43,005 |
+| journal_ulakbilge | 12 | 38,968 |
+| journal_dil_ve_kultur_calismalari | 13 | 38,918 |
+| journal_burana | 12 | 33,889 |
+| journal_ulakdil | 13 | 31,293 |
+| journal_tead | 10 | 27,805 |
+| real_turn_turk | 86 | 26,268 |
+| journal_sublime_porte | 8 | 23,885 |
+| journal_tamga | 9 | 22,947 |
+| journal_balkan_spectrum | 7 | 19,211 |
+| journal_language_and_awareness | 5 | 9,394 |
+| journal_turkeri | 3 | 6,721 |
+| journal_idil | 3 | 6,322 |
+
+Candidate-specific language/domain/source measurements are in `LOGS/candidate_composition.csv`.
+
+## Shard format and reader
+
+Every candidate has independent `ARTIFACTS_V4/<candidate>/` files. Shards contain uint16 little-endian IDs, a JSONL document index and a manifest binding the input fingerprint, candidate artifact fingerprint, split, vocabulary, document offsets, counts and file checksums. Documents stay intact between shard boundaries. The reader validates hashes, vocabulary bounds, indexes and candidate fingerprints before reading, and supports sequential buffered (2K/64K/256K token buffers) and read-only mmap access. Sequences are 4,096-token chunks within document boundaries; short final chunks are retained. EOS is not guessed: callers may provide a model-approved EOS ID, in which case it is appended at each document boundary.
+
+### Full candidate writer/read measurements
+
+| Candidate | Tokens | Shards | Write s | Write tokens/s | Buffered-64K read tokens/s | Token+index bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| hf_byte_bpe | 1,996,056 | 8 | 25.62 | 77,906 | 4,092,151 | 17,188,486 |
+| sentencepiece_bpe | 2,057,813 | 9 | 26.65 | 77,220 | 4,145,149 | 17,313,183 |
+| sentencepiece_unigram | 2,063,304 | 9 | 22.37 | 92,245 | 4,091,757 | 17,324,409 |
+
+### Zstandard level 3 in-memory compression
+
+| Candidate | Raw token bytes | Compressed bytes | Ratio | Compress s | Decompress s |
+|---|---:|---:|---:|---:|---:|
+| hf_byte_bpe | 3,992,112 | 3,025,041 | 0.758 | 0.0292 | 0.0053 |
+| sentencepiece_bpe | 4,115,626 | 3,097,660 | 0.753 | 0.0290 | 0.0054 |
+| sentencepiece_unigram | 4,126,608 | 2,919,041 | 0.707 | 0.0306 | 0.0059 |
+
+### Practical shard size comparison
+
+Same first 3,000 accepted documents, candidate-local tokenization:
+
+| Candidate | Target tokens | Actual tokens | Shards | Write tokens/s | Token+index bytes |
+|---|---:|---:|---:|---:|---:|
+| hf_byte_bpe | 25,000 | 426,685 | 18 | 104,575 | 2,172,591 |
+| hf_byte_bpe | 100,000 | 426,685 | 5 | 113,850 | 2,173,639 |
+| sentencepiece_bpe | 25,000 | 438,521 | 19 | 109,659 | 2,196,336 |
+| sentencepiece_bpe | 100,000 | 438,521 | 5 | 126,750 | 2,197,361 |
+| sentencepiece_unigram | 25,000 | 441,295 | 19 | 127,184 | 2,201,857 |
+| sentencepiece_unigram | 100,000 | 441,295 | 5 | 124,924 | 2,202,887 |
+
+Throughput is a warm-cache, local Windows measurement; compression timings exclude disk I/O. `python_tracemalloc_peak_bytes` measures Python-managed allocation peaks, not native tokenizer/Rust allocations or process RSS. No Kaggle performance result is implied. The uncompressed format is recommended as the default pilot training input because reads are direct and the dataset is small; compression can be used for transport/archive if measured decode throughput is adequate. Rebenchmark with the real training loader before choosing a production format.
+
+## Recovery and integrity results
+
+Writer interruption after a document boundary was injected; two phase-owned partial files and the journal were present, resume completed all 8 test documents, and a second run reused the verified completed shard unchanged. Reader cursor resumed at token offset 2 and matched the unprocessed suffix exactly. Test-only cases detected missing shard, malformed/corrupted bytes, wrong checksum, invalid token ID, missing index, incomplete metadata and wrong tokenizer fingerprint. All injected cases were rejected; no failures remain. A small sample of documents round-tripped through all candidates. Full shard checksums and offset validation passed.
+
+## Storage and environment
+
+Windows 11, Python 3.12.10, CPU only. Free space was **66,331,713,536 bytes** before the final run and **66,276,675,584 bytes** after; the final run kept more than 50 GiB free. Final candidate shard/index output is about **51,859,779 bytes**, far below the 10 GiB cap. The 100k/25k comparative shard files used temporary directories and were removed. Dependency versions are in `ENVIRONMENT_LOCK.txt`.
+
+## Kaggle and limits
+
+The reader takes a configurable root and manifest list and has a cursor suitable for checkpoint metadata. This is interface preparation only. No Kaggle session, storage mount, quota or runtime throughput was tested; no data was uploaded. Before training, bind cursors to dataset and tokenizer fingerprints in the trainer checkpoint, validate remote input behavior, and review EOS/special-token mappings against the eventual model config.
+
+## Verification
+
+- Phase 6.3.2 manifest: **16/16** SHA256 entries verified before work.
+- Phase writer/reader/recovery run: completed; candidate integrity and injected fault cases passed.
+- Existing tokenizer suite: **13 passed, 0 failed, 2 deprecation warnings** (`python -m pytest tokenizer/tests -q`).
+- Kaggle, 500M-token shard, model training and tokenizer selection: not executed.
+
+## Recommended next phase
+
+Before tokenizer selection or training, have the project owner review the per-source licenses and training rights, add independently sourced Turkish long-form and technical corpora with documented permissions, and then test this reader in the actual Kaggle training job on a small, bounded dataset. Keep candidate shards isolated until the human approves a tokenizer.

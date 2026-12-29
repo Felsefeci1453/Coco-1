@@ -1,0 +1,178 @@
+# İnsan inceleme paketleri
+
+İnceleme tarihi 2026-12-27. Her kayıt karantinada kalır. Bu paketler hukuki onay değildir.
+Önceki revizyon ve PDF beyanları yerel kayıtlarla birlikte değerlendirildi. Tam hak zinciri ve kişisel veri temizliği tamamlanmadı.
+E-posta sayısı yalnızca düzenli ifade eşleşmesidir. Telefon, kişi adı ve dolaylı tanımlayıcıları dışlamaz.
+
+## Diyet
+
+- Kimlik tr_wikisource:151645 · Yayıncı/katkıcı Ömer Seyfettin / Vikikaynak
+- [Kaynak](https://tr.wikisource.org/w/index.php?oldid=151645) · Yerel kayıt `phase_2_3/batches/batch_005/quarantine.jsonl`
+- Metin SHA256 `4729ca07e724caa7ba2a5111642f8c920f94a75411e56fde4973157dda8dfa1d` · Önceki ölçüm 4772 token · Farklı çıkarım özeti sayısı 2
+- Lisans CC BY-SA 4.0, lisans kapsamındaki katkılar için. Özgün edisyon ve katkıcı hakları ayrı.
+- Üçüncü taraf ve belirsizlikler Vikikaynak aktarımı; belirli basılı nüsha ve modernleştirme zinciri doğrulanmadı.
+- E-posta örüntüsü 0. Ad, iletişim, hassas bilgi ve alıntılar için insan incelemesi gerekli.
+- ML kullanımı lisans verenin kapsadığı haklar için koşullu değerlendirilebilir. Belgenin tamamı için izin doğrulanmadı.
+- Yeniden dağıtımda atıf, lisans bağlantısı ve değişiklik bildirimi gerekir. Paylaşılan uyarlamada aynı veya uyumlu lisans koşulu ayrıca değerlendirilir.
+- Sonraki adım İlk baskı taramasıyla metni karşılaştırın; katkıcı geçmişini ve olası modernleştirmeyi inceleyin.
+- İnsan kararı bekleniyor. Eğitim onayı yok.
+
+## İlk Namaz
+
+- Kimlik tr_wikisource:151670 · Yayıncı/katkıcı Ömer Seyfettin / Vikikaynak
+- [Kaynak](https://tr.wikisource.org/w/index.php?oldid=151670) · Yerel kayıt `phase_2_3/batches/batch_005/quarantine.jsonl`
+- Metin SHA256 `af164ce38f8b08ebbd13e73b85d119890f8ab38e461e79fcc117a2d8171d71fa` · Önceki ölçüm 2381 token · Farklı çıkarım özeti sayısı 2
+- Lisans CC BY-SA 4.0, lisans kapsamındaki katkılar için. Özgün edisyon ve katkıcı hakları ayrı.
+- Üçüncü taraf ve belirsizlikler Eserin edisyonu ve editoryal müdahaleler bağımsız doğrulanmadı.
+- E-posta örüntüsü 0. Ad, iletişim, hassas bilgi ve alıntılar için insan incelemesi gerekli.
+- ML kullanımı lisans verenin kapsadığı haklar için koşullu değerlendirilebilir. Belgenin tamamı için izin doğrulanmadı.
+- Yeniden dağıtımda atıf, lisans bağlantısı ve değişiklik bildirimi gerekir. Paylaşılan uyarlamada aynı veya uyumlu lisans koşulu ayrıca değerlendirilir.
+- Sonraki adım Kaynak nüshayı bulun ve aktarım farklarını inceleyin.
+- İnsan kararı bekleniyor. Eğitim onayı yok.
+
+## Yalnız Efe
+
+- Kimlik tr_wikisource:169450 · Yayıncı/katkıcı Ömer Seyfettin’e atfedilen / Vikikaynak
+- [Kaynak](https://tr.wikisource.org/w/index.php?oldid=169450) · Yerel kayıt `phase_2_3/batches/batch_005/quarantine.jsonl`
+- Metin SHA256 `4c568303c328cc30d9eb376643f091f91aec5e4835ca6f5f23d9e3771f921705` · Önceki ölçüm 2413 token · Farklı çıkarım özeti sayısı 1
+- Lisans CC BY-SA 4.0, lisans kapsamındaki katkılar için. Özgün edisyon ve katkıcı hakları ayrı.
+- Üçüncü taraf ve belirsizlikler Sayfada kaynak ve telif belirsizliği uyarısı var; yerel metinde tırnak işaretleri bulunuyor.
+- E-posta örüntüsü 0. Ad, iletişim, hassas bilgi ve alıntılar için insan incelemesi gerekli.
+- ML kullanımı lisans verenin kapsadığı haklar için koşullu değerlendirilebilir. Belgenin tamamı için izin doğrulanmadı.
+- Yeniden dağıtımda atıf, lisans bağlantısı ve değişiklik bildirimi gerekir. Paylaşılan uyarlamada aynı veya uyumlu lisans koşulu ayrıca değerlendirilir.
+- Sonraki adım Kaynak nüsha, alıntılar ve hak zinciri doğrulanmadan kullanmayın.
+- İnsan kararı bekleniyor. Eğitim onayı yok.
+
+## Lineer cebir
+
+- Kimlik tr_wikipedia:37866179 · Yayıncı/katkıcı Türkçe Vikipedi katkıcıları
+- [Kaynak](https://tr.wikipedia.org/w/index.php?oldid=37866179) · Yerel kayıt `phase_2_3/batches/batch_005/quarantine.jsonl`
+- Metin SHA256 `55e8e68fd54b1a06cb1933de13bda5f786941866943be74dce0312fde1a18ee5` · Önceki ölçüm 1511 token · Farklı çıkarım özeti sayısı 2
+- Lisans CC BY-SA 4.0, lisans kapsamındaki katkılar için. İthal metin ve alıntılar ayrı haklara tabi olabilir.
+- Üçüncü taraf ve belirsizlikler Kaynakça ve matematiksel örnekler için dış kaynak eşleşmesi tam yapılmadı.
+- E-posta örüntüsü 0. Ad, iletişim, hassas bilgi ve alıntılar için insan incelemesi gerekli.
+- ML kullanımı lisans verenin kapsadığı haklar için koşullu değerlendirilebilir. Belgenin tamamı için izin doğrulanmadı.
+- Yeniden dağıtımda atıf, lisans bağlantısı ve değişiklik bildirimi gerekir. Paylaşılan uyarlamada aynı veya uyumlu lisans koşulu ayrıca değerlendirilir.
+- Sonraki adım Madde geçmişi, kaynakça ve aktarılan örnekleri karşılaştırın.
+- İnsan kararı bekleniyor. Eğitim onayı yok.
+
+## Isı
+
+- Kimlik tr_wikipedia:34273226 · Yayıncı/katkıcı Türkçe Vikipedi katkıcıları
+- [Kaynak](https://tr.wikipedia.org/w/index.php?oldid=34273226) · Yerel kayıt `phase_2_3/batches/batch_005/quarantine.jsonl`
+- Metin SHA256 `0eaefc171a2b09b290f7a13202bb92c1f43ca24e517d1503116cf323df8380d3` · Önceki ölçüm 255 token · Farklı çıkarım özeti sayısı 1
+- Lisans CC BY-SA 4.0, lisans kapsamındaki katkılar için. İthal metin ve alıntılar ayrı haklara tabi olabilir.
+- Üçüncü taraf ve belirsizlikler Isı ve sıcaklık açıklamalarının dış kaynaktan aktarım kapsamı belirsiz.
+- E-posta örüntüsü 0. Ad, iletişim, hassas bilgi ve alıntılar için insan incelemesi gerekli.
+- ML kullanımı lisans verenin kapsadığı haklar için koşullu değerlendirilebilir. Belgenin tamamı için izin doğrulanmadı.
+- Yeniden dağıtımda atıf, lisans bağlantısı ve değişiklik bildirimi gerekir. Paylaşılan uyarlamada aynı veya uyumlu lisans koşulu ayrıca değerlendirilir.
+- Sonraki adım Kaynak notlarını ve varsa birebir alıntıları inceleyin.
+- İnsan kararı bekleniyor. Eğitim onayı yok.
+
+## Bilgisayar bilimi
+
+- Kimlik tr_wikipedia:38732541 · Yayıncı/katkıcı Türkçe Vikipedi katkıcıları
+- [Kaynak](https://tr.wikipedia.org/w/index.php?oldid=38732541) · Yerel kayıt `phase_2_3/batches/batch_005/quarantine.jsonl`
+- Metin SHA256 `a77c7cd6e33538d4bf8cdcf54bcec6b7bbe8b2e1513a31c4a71740c8d0e071fa` · Önceki ölçüm 5962 token · Farklı çıkarım özeti sayısı 1
+- Lisans CC BY-SA 4.0, lisans kapsamındaki katkılar için. İthal metin ve alıntılar ayrı haklara tabi olabilir.
+- Üçüncü taraf ve belirsizlikler Çıkarımda tırnak işaretleri var; alıntı ve dış kaynak kapsamı tamamlanmadı.
+- E-posta örüntüsü 0. Ad, iletişim, hassas bilgi ve alıntılar için insan incelemesi gerekli.
+- ML kullanımı lisans verenin kapsadığı haklar için koşullu değerlendirilebilir. Belgenin tamamı için izin doğrulanmadı.
+- Yeniden dağıtımda atıf, lisans bağlantısı ve değişiklik bildirimi gerekir. Paylaşılan uyarlamada aynı veya uyumlu lisans koşulu ayrıca değerlendirilir.
+- Sonraki adım Alıntıların kaynaklarını ve geçmişi kontrol edin.
+- İnsan kararı bekleniyor. Eğitim onayı yok.
+
+## Baltic Sea
+
+- Kimlik en_wikipedia:1390592353 · Yayıncı/katkıcı İngilizce Vikipedi katkıcıları
+- [Kaynak](https://en.wikipedia.org/w/index.php?oldid=1390592353) · Yerel kayıt `phase_2_3/batches/batch_005/quarantine.jsonl`
+- Metin SHA256 `71cb8df7d660f9142570d63a5bc57ce7ef4538cd5da996386ee6d184dbaa0c97` · Önceki ölçüm 15288 token · Farklı çıkarım özeti sayısı 2
+- Lisans CC BY-SA 4.0, lisans kapsamındaki katkılar için. İthal metin ve alıntılar ayrı haklara tabi olabilir.
+- Üçüncü taraf ve belirsizlikler Önceki incelemede HTML alıntı öğesinin başlangıcı çıkarılan metinde bulunmadı; diğer alıntılar dışlanmış sayılmaz.
+- E-posta örüntüsü 0. Ad, iletişim, hassas bilgi ve alıntılar için insan incelemesi gerekli.
+- ML kullanımı lisans verenin kapsadığı haklar için koşullu değerlendirilebilir. Belgenin tamamı için izin doğrulanmadı.
+- Yeniden dağıtımda atıf, lisans bağlantısı ve değişiklik bildirimi gerekir. Paylaşılan uyarlamada aynı veya uyumlu lisans koşulu ayrıca değerlendirilir.
+- Sonraki adım Alıntı ve görsel altyazısı eşleşmelerini, revizyon geçmişini kontrol edin.
+- İnsan kararı bekleniyor. Eğitim onayı yok.
+
+## Matematik Eğitiminde İnsan–Yapay Zekâ Etkileşimi: Matematiksel Düşünme, Doğrulama ve Öğretmenin Değişen Rolü
+
+- Eser kaydı [DOI 10.58830/ozgur.pub1449](https://doi.org/10.58830/ozgur.pub1449).
+
+- Kimlik math1449 · Yayıncı/katkıcı Ferit Gürbüz / Özgür Yayınları
+- [Kaynak](https://www.ozguryayinlari.com/site/tr/catalog/download/1449/6900/15482) · Yerel kayıt `phase_2_4/results_v1/quarantine.jsonl`
+- Metin SHA256 `3326f1a6bd8bd4b154541ded6e35ae34bd4c82ba8c7a02d4460cd82af011debb` · Önceki ölçüm 60715 token · Farklı çıkarım özeti sayısı 1
+- Lisans CC BY 4.0, PDF’deki eser beyanı kapsamında. Eser beyanı tüm üçüncü taraf malzemesini ve kişisel hakları kapsadığını kanıtlamaz.
+- Üçüncü taraf ve belirsizlikler Bölüm örnekleri, tablolar ve kaynakça var. Başka yazarlara ait alıntıların hakları kitap lisansıyla doğrulanmaz.
+- E-posta örüntüsü 2. Ad, iletişim, hassas bilgi ve alıntılar için insan incelemesi gerekli.
+- ML kullanımı lisans verenin kapsadığı haklar için koşullu değerlendirilebilir. Belgenin tamamı için izin doğrulanmadı.
+- Yeniden dağıtımda atıf, lisans bağlantısı ve değişiklik bildirimi gerekir.
+- Sonraki adım Bölüm yazarlığı, örneklerin kökeni ve görselleri tek tek kontrol edin.
+- İnsan kararı bekleniyor. Eğitim onayı yok.
+
+## Türkçe Öğretiminde Dijital Dönüşüm: Yapay Zekâ Destekli Uygulamalar
+
+- Eser kaydı [DOI 10.58830/ozgur.pub1295](https://doi.org/10.58830/ozgur.pub1295).
+
+- Kimlik turkish1295 · Yayıncı/katkıcı Şengül Kılıç Avan ve İhsan Kalenderoğlu (editörler) / Özgür Yayınları
+- [Kaynak](https://www.ozguryayinlari.com/site/tr/catalog/download/1295/6174/14045) · Yerel kayıt `phase_2_4/results_v1/quarantine.jsonl`
+- Metin SHA256 `96339e57a1696d634284e2a7474fb78e907e855d41aea877e108b161dd7d5b88` · Önceki ölçüm 124298 token · Farklı çıkarım özeti sayısı 1
+- Lisans CC BY 4.0, PDF’deki eser beyanı kapsamında. Eser beyanı tüm üçüncü taraf malzemesini ve kişisel hakları kapsadığını kanıtlamaz.
+- Üçüncü taraf ve belirsizlikler Bölümlerde kaynakça, dış bağlantılar ve şekil açıklamaları var. Bölüm bazındaki haklar ayrıca belirsiz.
+- E-posta örüntüsü 13. Ad, iletişim, hassas bilgi ve alıntılar için insan incelemesi gerekli.
+- ML kullanımı lisans verenin kapsadığı haklar için koşullu değerlendirilebilir. Belgenin tamamı için izin doğrulanmadı.
+- Yeniden dağıtımda atıf, lisans bağlantısı ve değişiklik bildirimi gerekir.
+- Sonraki adım Bölüm yazarları, şekil kaynakları ve alıntı izinlerini inceleyin.
+- İnsan kararı bekleniyor. Eğitim onayı yok.
+
+## Bir Dijital Oyunla Matematik Kavram Öğretimi: Aritmetiğin Temel Teoremi
+
+- Makale kaydı [DOI 10.21733/ibad.1810705](https://doi.org/10.21733/ibad.1810705).
+
+- Kimlik ibad1810705 · Yayıncı/katkıcı Muhammed Tüncer ve Mustafa Gök / IBAD Sosyal Bilimler Dergisi
+- [Kaynak](https://dergipark.org.tr/tr/download/article-file/5362005) · Yerel kayıt `phase_2_4/batch_002/results.jsonl`
+- Metin SHA256 `cd3368fb8ff5bb1bed86913a083df58505ca8e9ac756029c7be13fb546dfd1c5` · Önceki ölçüm 19921 token · Farklı çıkarım özeti sayısı 1
+- Lisans CC BY 4.0, PDF’deki eser beyanı kapsamında. Eser beyanı tüm üçüncü taraf malzemesini ve kişisel hakları kapsadığını kanıtlamaz.
+- Üçüncü taraf ve belirsizlikler Araştırma örnekleri ve kaynakça üçüncü taraf kapsamı bakımından incelenmeli.
+- E-posta örüntüsü 2. Ad, iletişim, hassas bilgi ve alıntılar için insan incelemesi gerekli.
+- ML kullanımı lisans verenin kapsadığı haklar için koşullu değerlendirilebilir. Belgenin tamamı için izin doğrulanmadı.
+- Yeniden dağıtımda atıf, lisans bağlantısı ve değişiklik bildirimi gerekir.
+- Sonraki adım Oyun içeriği ve alıntıların lisans istisnalarını kontrol edin.
+- İnsan kararı bekleniyor. Eğitim onayı yok.
+
+## Bağlantısallık Probleminin Cezalı Regresyon Yöntemleri İle Giderilmesi
+
+- Kimlik joebs1422252 · Yayıncı/katkıcı Emel Ciger ve Evrim Ersin Kangal / JOEBS
+- [Kaynak](https://dergipark.org.tr/en/download/article-file/3670222) · Yerel kayıt `phase_2_4/batch_002/results.jsonl`
+- Metin SHA256 `edbf80a343fc9b531e7525c6d581844a8736f0452381ea9e6cf794b3c6c70107` · Önceki ölçüm 5173 token · Farklı çıkarım özeti sayısı 1
+- Lisans CC BY 4.0, PDF’deki eser beyanı kapsamında. Eser beyanı tüm üçüncü taraf malzemesini ve kişisel hakları kapsadığını kanıtlamaz.
+- Üçüncü taraf ve belirsizlikler Yöntem açıklamaları ve kaynakça mevcut; dışarıdan alınmış tablo ve alıntılar bütünüyle doğrulanmadı.
+- E-posta örüntüsü 2. Ad, iletişim, hassas bilgi ve alıntılar için insan incelemesi gerekli.
+- ML kullanımı lisans verenin kapsadığı haklar için koşullu değerlendirilebilir. Belgenin tamamı için izin doğrulanmadı.
+- Yeniden dağıtımda atıf, lisans bağlantısı ve değişiklik bildirimi gerekir.
+- Sonraki adım Tablo ve veri kaynağı atıflarını kontrol edin.
+- İnsan kararı bekleniyor. Eğitim onayı yok.
+
+## Magnetic Levitation and Intelligent Transportation Systems: Superconductivity and Electrodynamics in Maglev Trains
+
+- Makale kaydı [DOI 10.51513/jitsa.1721729](https://doi.org/10.51513/jitsa.1721729).
+
+- Kimlik jitsa1721729 · Yayıncı/katkıcı Muhammet Arucu / Akıllı Ulaşım Sistemleri ve Uygulamaları Dergisi
+- [Kaynak](https://dergipark.org.tr/tr/download/article-file/4968274) · Yerel kayıt `phase_2_4/batch_002/results.jsonl`
+- Metin SHA256 `46a40c7d2ffc8e1432acd1b67e91bfba2acd7038122b32db595e6e68a4157e67` · Önceki ölçüm 17321 token · Farklı çıkarım özeti sayısı 1
+- Lisans CC BY 4.0, PDF’deki eser beyanı kapsamında. Eser beyanı tüm üçüncü taraf malzemesini ve kişisel hakları kapsadığını kanıtlamaz.
+- Üçüncü taraf ve belirsizlikler Teknik açıklamalar ve kaynakça mevcut; şekil ve aktarımların hakları ayrıca kontrol edilmeli.
+- E-posta örüntüsü 1. Ad, iletişim, hassas bilgi ve alıntılar için insan incelemesi gerekli.
+- ML kullanımı lisans verenin kapsadığı haklar için koşullu değerlendirilebilir. Belgenin tamamı için izin doğrulanmadı.
+- Yeniden dağıtımda atıf, lisans bağlantısı ve değişiklik bildirimi gerekir.
+- Sonraki adım Şekil kaynakları ve alıntıları yayıncı beyanıyla karşılaştırın.
+- İnsan kararı bekleniyor. Eğitim onayı yok.
+
+## Ortak kanıtlar
+
+- [Wikimedia kullanım koşulları](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use#Licensing_of_Content)
+- [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/legalcode) ve [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode.en)
+- [CC ve yapay zekâ rehberi](https://creativecommons.org/using-cc-licensed-works-for-ai-training-2/)
+- [TDK, Ömer Seyfettin](https://tdk.gov.tr/wp-content/uploads/2020/12/Feyzi-Ersoy-_-%C3%96MER-SEYFETT%C4%B0N-_-6-Kopya.pdf) ve [5846 sayılı Kanun](https://www.mevzuat.gov.tr/mevzuatmetin/1.3.5846.pdf?dil=tr-tr)
+
+Türkiye’de özgün tek yazarlı eser için süre değerlendirmesi modern edisyonu, çeviriyi veya başka ülkeleri tek başına çözmez.

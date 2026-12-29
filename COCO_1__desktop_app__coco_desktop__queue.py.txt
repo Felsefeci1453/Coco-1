@@ -1,0 +1,254 @@
+"""Sequential, persistent controller for local simulated tasks."""
+import json
+import time
+import uuid
+
+from .workflow import MODES, MockModelProvider
+from .models import ProviderRegistry
+from .mock_tools import MockToolRegistry, timestamp
+
+QUEUED = "QUEUED"
+PLANNING = "PLANNING"
+RUNNING = "RUNNING"
+APPROVAL = "WAITING_FOR_APPROVAL"
+PAUSED = "PAUSED"
+COMPLETED = "COMPLETED"
+FAILED = "FAILED"
+CANCELLED = "CANCELLED"
+IN_PROGRESS = (PLANNING, RUNNING, APPROVAL, PAUSED)
+TERMINAL = (COMPLETED, FAILED, CANCELLED)
+STATES = (QUEUED, *IN_PROGRESS, *TERMINAL)
+
+
+class TaskQueue:
+    def __init__(self, repo, provider=None, providers=()):
+        self.repo = repo
+        self.models = ProviderRegistry(repo, providers) if provider is None else None
+        self.provider = provider or self.models.current()
+        self.tools = MockToolRegistry(repo)
+        self.selected_id = None
+        self._recover()
+
+    def all(self):
+        return self.repo.tasks()
+
+    def get(self, ident):
+        return next((t for t in self.all() if t["id"] == ident), None)
+
+    @property
+    def paused(self):
+        return self.repo.setting("queue_paused", False)
+
+    @property
+    def task(self):
+        tasks = self.all()
+        current = next((t for t in tasks if t["status"] in IN_PROGRESS), None)
+        return current or next((t for t in tasks if t["id"] == self.selected_id), None) or (tasks[0] if tasks else None)
+
+    @property
+    def active(self):
+        return any(t["status"] in IN_PROGRESS for t in self.all())
+
+    @property
+    def needs_tick(self):
+        return not self.paused and any(t["status"] in (QUEUED, PLANNING, RUNNING) for t in self.all()) and not any(
+            t["status"] in (APPROVAL, PAUSED) for t in self.all())
+
+    def save(self, task, event):
+        # State and its history entry are committed together.
+        with self.repo.db:
+            self.repo.db.execute("INSERT OR REPLACE INTO tasks VALUES(?,?,?)",
+                                 (task["id"], json.dumps(task, ensure_ascii=False), time.time()))
+            self.repo.db.execute("INSERT INTO events(task_id,body,created) VALUES(?,?,?)",
+                                 (task["id"], event, time.time()))
+
+    def _recover(self):
+        old = {"running": RUNNING, "paused": PAUSED, "approval": APPROVAL,
+               "completed": COMPLETED, "failed": FAILED, "stopped": CANCELLED,
+               "rejected": CANCELLED, "interrupted": FAILED}
+        for t in self.all():
+            if t["status"] in old:
+                t["status"] = old[t["status"]]
+                t.setdefault("created", time.time())
+                t.setdefault("started", t["created"])
+                t.setdefault("finished", None)
+                t.setdefault("title", t["objective"][:48])
+                t.setdefault("position", 0)
+                self.save(t, "Imported previous desktop task")
+            if t["status"] in IN_PROGRESS:
+                t.update(status=FAILED, finished=time.time(), summary="Interrupted by previous session")
+                self.save(t, "Interrupted task marked failed; no automatic replay")
+                self.repo.set_setting("queue_paused", True)
+            elif t["status"] == QUEUED:
+                self.repo.set_setting("queue_paused", True)
+
+    def start(self, message, mode, thinking, conversation_id="default", record_message=True, tool_id=None):
+        if not message.strip() or mode not in MODES:
+            raise ValueError("Invalid task")
+        position = max((t.get("position", 0) for t in self.all()), default=0) + 1
+        task = dict(id=str(uuid.uuid4()), title=message.strip().splitlines()[0][:48],
+                    objective=message, mode=mode, thinking=thinking, plan=[], index=0,
+                    status=QUEUED, approved=False, validation="Pending", summary="",
+                    created=time.time(), started=None, finished=None, position=position,
+                    provider_id=getattr(self.provider, "provider_id", "mock"), tool_id=tool_id,
+                    conversation_id=conversation_id, modified_files=[], tool_calls=[],
+                    approvals=[], completed_steps=[], errors=[])
+        if record_message and conversation_id is not None:
+            self.repo.message("You", message, conversation_id)
+        if conversation_id is not None:
+            self.repo.name_conversation(conversation_id, message)
+        self.save(task, "Task queued")
+        self.selected_id = task["id"]
+        return task["id"]
+
+    def select_provider(self, ident):
+        if self.models is None:
+            raise ValueError("Özel sağlayıcı değiştirilemez.")
+        self.provider = self.models.select(ident)
+
+    def task_provider(self, task):
+        return self.models.get(task.get("provider_id", "mock")) if self.models else self.provider
+
+    def planned_tool(self, task):
+        return (task.get("tool_id") or self.task_provider(task).tool_for_step(
+            task["plan"][task["index"]]))
+
+    def start_tool(self, ident, text, mode):
+        if not self.tools.enabled(ident) or not text.strip():
+            raise ValueError("Araç veya metin kullanılamıyor.")
+        return self.start(text, mode, False, None, False, ident)
+
+    def queued(self):
+        return sorted((t for t in self.all() if t["status"] == QUEUED),
+                      key=lambda t: (t.get("position", 0), t["created"]))
+
+    def move(self, ident, delta):
+        items = self.queued()
+        index = next((i for i, t in enumerate(items) if t["id"] == ident), -1)
+        target = index + delta
+        if index < 0 or not 0 <= target < len(items):
+            return
+        items[index], items[target] = items[target], items[index]
+        for position, task in enumerate(items, 1):
+            task["position"] = position
+            self.save(task, "Queue order updated")
+
+    def pause_queue(self, paused):
+        self.repo.set_setting("queue_paused", bool(paused))
+
+    def tick(self):
+        if self.paused:
+            return
+        active = next((t for t in self.all() if t["status"] in IN_PROGRESS), None)
+        if active is None:
+            pending = self.queued()
+            if not pending:
+                return
+            active = pending[0]
+            active.update(status=PLANNING, started=time.time())
+            self.selected_id = active["id"]
+            self.save(active, "Planning started")
+            return
+        t = active
+        if t["status"] == PLANNING:
+            try:
+                provider = self.task_provider(t)
+                plan = ([self.tools.tools[t["tool_id"]].title] if t.get("tool_id")
+                        else provider.plan(t["objective"], t["thinking"]))
+                if not isinstance(plan, list) or not 1 <= len(plan) <= 32 or not all(isinstance(s, str) for s in plan):
+                    raise ValueError("Provider returned an invalid plan")
+                t.update(plan=plan, status=RUNNING)
+                self.save(t, "Plan created")
+            except Exception as exc:
+                self.fail(t, str(exc))
+            return
+        if t["status"] != RUNNING:
+            return
+        index = t["index"]
+        ask = t["mode"] == MODES[2] or (t["mode"] == MODES[1] and index == 1)
+        if ask and not t["approved"]:
+            t["status"] = APPROVAL
+            self.save(t, "Simulated approval requested: " + t["plan"][index])
+            return
+        try:
+            provider = self.task_provider(t)
+            tool = self.planned_tool(t)
+            call = dict(tool=tool, step=t["plan"][index], time=timestamp())
+            t.setdefault("tool_calls", []).append(call)
+            try:
+                call["result"] = self.tools.call(tool, t["plan"][index], t["objective"])
+            except Exception as exc:
+                call["error"] = str(exc)
+                raise
+            t["approved"] = False
+            t["index"] += 1
+            t.setdefault("completed_steps", []).append(t["plan"][index])
+            self.save(t, "Mock tool: " + tool + " · " + t["plan"][index])
+            if t["index"] == len(t["plan"]):
+                result = (call["result"]["result"] if t.get("tool_id")
+                          else provider.respond(t["objective"]))
+                if not isinstance(result, str) or not result.strip():
+                    raise ValueError("Provider returned an empty response")
+                t.update(status=COMPLETED, finished=time.time(), summary=result,
+                         validation="Response is nonempty · simulation only")
+                if t.get("conversation_id", "default") is not None:
+                    self.repo.message("COCO", result, t.get("conversation_id", "default"))
+                self.save(t, "Task completed")
+        except Exception as exc:
+            self.fail(t, str(exc))
+
+    def fail(self, t, error):
+        t.setdefault("errors", []).append(error)
+        t.update(status=FAILED, finished=time.time(), summary=error, validation="Failed")
+        self.save(t, "Task failed: " + error)
+
+    def approve(self):
+        t = self.task
+        if t and t["status"] == APPROVAL:
+            t.setdefault("approvals", []).append(dict(step=t["index"], decision="approved", time=timestamp()))
+            t.update(status=RUNNING, approved=True)
+            self.save(t, "User approved simulated step")
+
+    def reject(self):
+        t = self.task
+        if t and t["status"] == APPROVAL:
+            t.setdefault("approvals", []).append(dict(step=t["index"], decision="rejected", time=timestamp()))
+            self.save(t, "User rejected simulated step")
+            self.cancel(t["id"], "User rejected simulated step")
+
+    def pause(self):
+        t = self.task
+        if t and t["status"] == RUNNING:
+            t.update(status=PAUSED)
+            self.save(t, "Task paused")
+
+    def resume(self):
+        t = self.task
+        if t and t["status"] == PAUSED:
+            t.update(status=RUNNING)
+            self.save(t, "Task resumed")
+
+    def cancel(self, ident, reason="Task cancelled by user"):
+        t = self.get(ident)
+        if t and t["status"] in (QUEUED, *IN_PROGRESS):
+            t.update(status=CANCELLED, finished=time.time(), summary=reason)
+            self.save(t, reason)
+
+    def emergency_stop(self):
+        self.pause_queue(True)
+        for t in self.all():
+            if t["status"] in (QUEUED, *IN_PROGRESS):
+                self.cancel(t["id"], "Global emergency stop")
+
+    def shutdown(self):
+        for t in self.all():
+            if t["status"] in IN_PROGRESS:
+                self.fail(t, "Interrupted by application shutdown")
+                self.pause_queue(True)
+            elif t["status"] == QUEUED:
+                self.pause_queue(True)
+
+    def delete(self, ident):
+        t = self.get(ident)
+        if t and t["status"] in (*TERMINAL, QUEUED):
+            self.repo.delete_task(ident)

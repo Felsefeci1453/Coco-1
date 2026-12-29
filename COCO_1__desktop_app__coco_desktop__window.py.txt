@@ -1,0 +1,648 @@
+"""Native Qt desktop shell for the simulated COCO workflow."""
+import sys
+import os
+from datetime import datetime
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QTimer, QStandardPaths
+from PySide6.QtGui import QAction, QColor, QFontDatabase, QIcon, QPainter, QPixmap
+from PySide6.QtNetwork import QNetworkInformation
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QInputDialog,
+    QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+    QMainWindow, QMenu, QMessageBox, QPushButton, QSplitter, QSystemTrayIcon,
+    QStackedWidget, QTabWidget, QTextEdit, QVBoxLayout, QWidget)
+
+from .i18n import tr, display
+from .workflow import MODES, Repository
+from .queue import (TaskQueue, QUEUED, PLANNING, RUNNING, APPROVAL, PAUSED,
+                    COMPLETED, FAILED, CANCELLED)
+from .browsers import ConversationBrowser, TaskBrowser, stamp
+from .centers import FileCenter, info_page
+from .tool_center import ToolCenter, ModelDialog
+from .chat_format import render_message, last_code
+
+def load_desktop_font():
+    font = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts" / "segoeui.ttf"
+    if font.is_file():
+        QFontDatabase.addApplicationFont(str(font))
+
+
+def app_icon():
+    pix = QPixmap(64, 64)
+    pix.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setBrush(QColor("#54d6b5"))
+    p.setPen(Qt.PenStyle.NoPen)
+    p.drawRoundedRect(3, 3, 58, 58, 15, 15)
+    p.setPen(QColor("#102322"))
+    font = p.font()
+    font.setBold(True)
+    font.setPixelSize(36)
+    p.setFont(font)
+    p.drawText(pix.rect(), Qt.AlignmentFlag.AlignCenter, "C")
+    p.end()
+    return QIcon(pix)
+
+
+STYLE = """
+QWidget { background: #171b23; color: #e1e6ed; font-family: 'Segoe UI'; font-size: 13px; }
+QMainWindow, QDialog { background: #171b23; }
+QLabel#title { font-size: 26px; font-weight: 700; color: #f4f7fa; }
+QLabel#muted { color: #98a7b8; }
+QLabel#section { font-size: 16px; font-weight: 600; color: #e1e6ed; }
+QTextEdit, QListWidget, QLineEdit, QComboBox {
+ background: #222833; border: 1px solid #384354; border-radius: 7px; padding: 8px;
+ selection-background-color: #327e72; }
+QPushButton { background: #303a49; border: 1px solid #435164; border-radius: 7px; padding: 8px 13px; }
+QPushButton:hover { background: #3b495a; }
+QPushButton:disabled { color: #697586; background: #232a35; }
+QPushButton#primary, QPushButton:checked { background: #54d6b5; color: #102322; font-weight: 600; }
+QPushButton#stop { color: #ffb6b6; border-color: #a65059; }
+QTabWidget::pane { border: 1px solid #384354; border-radius: 7px; }
+QTabBar::tab { background: #252d39; padding: 9px 12px; }
+QTabBar::tab:selected { background: #354354; }
+QSplitter::handle { background: #303a49; width: 5px; }
+"""
+
+LIGHT_STYLE = """
+QWidget { background: #f2f5f8; color: #202c39; font-family: 'Segoe UI'; font-size: 13px; }
+QLabel#title, QLabel#section { color: #18354a; font-weight: 700; }
+QLabel#title { font-size: 26px; }
+QLabel#section { font-size: 16px; }
+QLabel#muted { color: #526579; }
+QTextEdit, QListWidget, QLineEdit, QComboBox { background: white; border: 1px solid #aabaca;
+ border-radius: 7px; padding: 8px; selection-background-color: #b7e7dc; }
+QPushButton { background: #e1e8ef; border: 1px solid #aabaca; border-radius: 7px; padding: 8px 13px; }
+QPushButton:hover { background: #cddce8; }
+QPushButton:disabled { color: #8291a0; }
+QPushButton#primary, QPushButton:checked { background: #54d6b5; color: #102322; font-weight: 600; }
+QPushButton#stop { color: #a02834; border-color: #b45d64; }
+QTabWidget::pane { border: 1px solid #aabaca; }
+QTabBar::tab { background: #e1e8ef; padding: 9px 12px; }
+QTabBar::tab:selected { background: #c7d9e6; }
+"""
+
+ACCENTS = {"Turkuaz": "#54d6b5", "Mavi": "#78afff", "Mor": "#b79aff", "Kehribar": "#efbb67"}
+
+def apply_theme(repo):
+    style = LIGHT_STYLE if repo.setting("theme", "Dark") == "Light" else STYLE
+    accent = ACCENTS.get(repo.setting("accent", "Turkuaz"), ACCENTS["Turkuaz"])
+    size = max(11, min(20, int(repo.setting("font_size", 13))))
+    QApplication.instance().setStyleSheet(style.replace("#54d6b5", accent).replace(
+        "font-size: 13px", f"font-size: {size}px"))
+
+
+def label(text, name=None):
+    widget = QLabel(tr(text))
+    if name:
+        widget.setObjectName(name)
+    return widget
+
+
+def button(text, slot, name=None):
+    widget = QPushButton(tr(text))
+    if name:
+        widget.setObjectName(name)
+    widget.clicked.connect(slot)
+    return widget
+
+
+class SettingsDialog(QDialog):
+    def __init__(self, repo, parent=None):
+        super().__init__(parent)
+        self.repo = repo
+        self.setWindowTitle(tr("COCO settings and memory"))
+        self.resize(500, 420)
+        layout = QVBoxLayout(self)
+        self.tray = QCheckBox(tr("Close window to system tray"))
+        self.tray.setChecked(repo.setting("close_to_tray", False))
+        self.minimize_tray = QCheckBox(tr("Minimize window to system tray"))
+        self.minimize_tray.setChecked(repo.setting("minimize_to_tray", True))
+        self.minimized = QCheckBox(tr("Start minimized to tray when launched"))
+        self.minimized.setChecked(repo.setting("start_minimized", False))
+        self.notifications = QCheckBox(tr("Show task notifications"))
+        self.notifications.setChecked(repo.setting("notifications", True))
+        self.theme = QComboBox()
+        
+        for value in ("Dark", "Light"):
+            self.theme.addItem(tr(value), value)
+        self.theme.setCurrentIndex(max(0, self.theme.findData(repo.setting("theme", "Dark"))))
+        self.accent = QComboBox()
+        self.accent.addItems(ACCENTS)
+        self.accent.setCurrentText(repo.setting("accent", "Turkuaz"))
+        from PySide6.QtWidgets import QSpinBox
+        self.font_size = QSpinBox()
+        self.font_size.setRange(11, 20)
+        self.font_size.setValue(repo.setting("font_size", 13))
+        form = QFormLayout()
+        form.addRow(tr("Theme"), self.theme)
+        form.addRow("Vurgu rengi", self.accent)
+        form.addRow("Yazı boyutu", self.font_size)
+        form.addRow(tr("Model provider"), label("Yerel simülasyon · Ana pencereden yapılandırılır", "muted"))
+        layout.addLayout(form)
+        layout.addWidget(button("Back up local database", self.backup))
+        layout.addWidget(self.tray)
+        layout.addWidget(self.minimize_tray)
+        layout.addWidget(self.minimized)
+        layout.addWidget(self.notifications)
+        layout.addWidget(label("Windows sign-in launch is not configured.", "muted"))
+        layout.addWidget(label("Saved memories", "section"))
+        self.memories = QListWidget()
+        layout.addWidget(self.memories)
+        self.ids = []
+        self.refresh()
+        row = QHBoxLayout()
+        row.addWidget(button("Add", lambda: self.edit(False)))
+        row.addWidget(button("Edit", lambda: self.edit(True)))
+        row.addWidget(button("Delete", self.delete))
+        layout.addLayout(row)
+        box = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        box.rejected.connect(self.finish)
+        layout.addWidget(box)
+
+    def refresh(self):
+        self.memories.clear()
+        rows = self.repo.memories()
+        self.ids = [r["id"] for r in rows]
+        self.memories.addItems([r["body"] for r in rows])
+
+    def backup(self):
+        path, _ = QFileDialog.getSaveFileName(self, tr("Create database backup"), "", "SQLite (*.sqlite)")
+        if not path:
+            return
+        try:
+            self.repo.backup_to(path)
+        except Exception as exc:
+            QMessageBox.warning(self, tr("Backup failed"), str(exc))
+            return
+        QMessageBox.information(self, tr("Backup created"), tr("A local database copy was created."))
+
+    def edit(self, existing):
+        index = self.memories.currentRow()
+        if existing and index < 0:
+            return
+        from PySide6.QtWidgets import QInputDialog
+        initial = self.memories.item(index).text() if existing else ""
+        value, ok = QInputDialog.getText(self, tr("Memory"), tr("Memory text"), text=initial)
+        if ok and value.strip():
+            self.repo.save_memory(value, self.ids[index] if existing else None)
+            self.refresh()
+
+    def delete(self):
+        index = self.memories.currentRow()
+        if index >= 0 and QMessageBox.question(self, tr("Delete memory"), tr("Delete selected memory?")) == QMessageBox.StandardButton.Yes:
+            self.repo.delete_memory(self.ids[index])
+            self.refresh()
+
+    def finish(self):
+        self.repo.set_setting("close_to_tray", self.tray.isChecked())
+        self.repo.set_setting("minimize_to_tray", self.minimize_tray.isChecked())
+        self.repo.set_setting("start_minimized", self.minimized.isChecked())
+        self.repo.set_setting("notifications", self.notifications.isChecked())
+        self.repo.set_setting("theme", self.theme.currentData())
+        self.repo.set_setting("accent", self.accent.currentText())
+        self.repo.set_setting("font_size", self.font_size.value())
+        self.accept()
+
+    def closeEvent(self, event):
+        self.finish()
+        event.accept()
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, database=None, provider=None, providers=()):
+        super().__init__()
+        load_desktop_font()
+        if database is None:
+            base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)
+            database = Path(base) / "coco.sqlite"
+        self.repo = Repository(database)
+        apply_theme(self.repo)
+        self.flow = TaskQueue(self.repo, provider, providers)
+        self.conversation_id = self.repo.setting("conversation_id", "default")
+        self.quitting = False
+        self.setWindowTitle(tr("COCO · Local workspace"))
+        self.setWindowIcon(app_icon())
+        self.resize(1120, 740)
+        self.setMinimumSize(850, 540)
+        root = QWidget()
+        self.setCentralWidget(root)
+        shell = QHBoxLayout(root)
+        shell.setContentsMargins(0, 0, 0, 0)
+        shell.setSpacing(0)
+        sidebar = QWidget()
+        sidebar.setFixedWidth(184)
+        nav = QVBoxLayout(sidebar)
+        nav.setContentsMargins(12, 18, 8, 14)
+        nav.addWidget(label("COCO-1", "title"))
+        nav.addWidget(button("+ New Chat", self.new_chat, "primary"))
+        self.pages = QStackedWidget()
+        shell.addWidget(sidebar)
+        shell.addWidget(self.pages, 1)
+        self.workspace = QWidget()
+        self.pages.addWidget(self.workspace)
+        self.conversations = ConversationBrowser(self.repo, self.open_chat)
+        self.pages.addWidget(self.conversations)
+        self.task_browser = TaskBrowser(self.flow, self.queue_changed)
+        self.pages.addWidget(self.task_browser)
+        projects = QWidget()
+        project_layout = QVBoxLayout(projects)
+        project_layout.addWidget(label("Projects", "section"))
+        project_layout.addWidget(label("Project management is planned for a future milestone.", "muted"))
+        project_layout.addStretch()
+        self.pages.addWidget(projects)
+        self.files = FileCenter(self.repo, self.attach_files, self.open_workspace_editor)
+        self.pages.addWidget(self.files)
+        self.pages.addWidget(info_page("Bilgi Kütüphanesi", "Belge dizinleme ve kaynaklı arama ileride eklenecek."))
+        self.tool_center = ToolCenter(self.flow.tools, self.enqueue_tool)
+        self.pages.addWidget(self.tool_center)
+        self.pages.addWidget(info_page("Gizlilik Merkezi",
+            "Veriler yerel SQLite veritabanında tutulur. Bu sürüm ağ üzerinden içerik göndermez. "
+            "Görev ve onay kayıtlarını Etkinlik Geçmişi bölümünde inceleyebilirsiniz.\n" + str(database)))
+        for title, index in [("Chat", 0), ("Conversation history", 1), ("Tasks", 2),
+                             ("Projects", 3), ("Dosya Merkezi", 4), ("Bilgi Kütüphanesi", 5),
+                             ("Memory", -1), ("Araç Merkezi", 6), ("Activity history", 2),
+                             ("Gizlilik Merkezi", 7)]:
+            if index == -1:
+                nav.addWidget(button(title, lambda: self.settings(True)))
+                continue
+            nav.addWidget(button(title, lambda checked=False, i=index, t=title: self.navigate(i, t)))
+        nav.addWidget(button("Settings", self.settings))
+        nav.addStretch()
+        self.queue_label = label("Queue idle", "muted")
+        self.queue_label.setWordWrap(True)
+        self.mode_label = label("", "muted")
+        self.mode_label.setWordWrap(True)
+        nav.addWidget(self.queue_label)
+        nav.addWidget(self.mode_label)
+        self.stop_button = button("Emergency STOP", self.stop, "stop")
+        nav.addWidget(self.stop_button)
+        outer = QVBoxLayout(self.workspace)
+        outer.setContentsMargins(20, 18, 20, 18)
+        outer.setSpacing(12)
+        head = QHBoxLayout()
+        head.addWidget(label("Workspace", "title"))
+        head.addWidget(label("LOCAL", "muted"))
+        head.addStretch()
+        self.model_label = QPushButton("Model · " + tr(self.flow.provider.name))
+        self.model_label.clicked.connect(self.model_settings)
+        head.addWidget(self.model_label)
+        self.net_label = label("Internet: unknown", "muted")
+        head.addWidget(self.net_label)
+        outer.addLayout(head)
+        outer.addWidget(label("Simulation only · Permission modes demonstrate UI behavior and provide no security boundary.", "muted"))
+        controls = QHBoxLayout()
+        controls.addWidget(label("Permission mode"))
+        self.mode = QComboBox()
+        for value in MODES:
+            self.mode.addItem(tr(value), value)
+        self.mode.setCurrentIndex(self.repo.setting("mode_index", 1))
+        self.mode.currentIndexChanged.connect(lambda index: self.repo.set_setting("mode_index", index))
+        controls.addWidget(self.mode)
+        self.thinking = QPushButton(tr("Thinking Mode"))
+        self.thinking.setCheckable(True)
+        self.thinking.setChecked(self.repo.setting("thinking", False))
+        self.thinking.toggled.connect(lambda value: self.repo.set_setting("thinking", value))
+        controls.addWidget(self.thinking)
+        controls.addStretch()
+        self.panel_toggle = QPushButton("Görev panelini göster / gizle")
+        self.panel_toggle.clicked.connect(lambda: self.side.setVisible(self.side.isHidden()))
+        controls.addWidget(self.panel_toggle)
+        outer.addLayout(controls)
+        split = QSplitter(Qt.Orientation.Horizontal)
+        outer.addWidget(split, 1)
+        chat = QWidget()
+        chat_layout = QVBoxLayout(chat)
+        chat_layout.setContentsMargins(0, 0, 10, 0)
+        chat_layout.addWidget(label("Conversation", "section"))
+        self.attachment_label = label("", "muted")
+        self.attachment_label.setWordWrap(True)
+        chat_layout.addWidget(self.attachment_label)
+        self.history = QTextEdit()
+        self.history.setReadOnly(True)
+        chat_layout.addWidget(self.history, 1)
+        self.input = QLineEdit()
+        self.input.setPlaceholderText(tr("Message COCO…"))
+        self.input.returnPressed.connect(self.send)
+        row = QHBoxLayout()
+        row.addWidget(button("Ekle…", self.attach_files))
+        row.addWidget(self.input, 1)
+        self.send_button = button("Send", self.send, "primary")
+        row.addWidget(self.send_button)
+        chat_layout.addLayout(row)
+        chat_actions = QHBoxLayout()
+        chat_actions.addWidget(button("Son mesajı düzenle", self.edit_message))
+        chat_actions.addWidget(button("Yeniden üret", self.regenerate))
+        chat_actions.addWidget(button("Kodu kopyala", self.copy_code))
+        chat_actions.addStretch()
+        chat_layout.addLayout(chat_actions)
+        split.addWidget(chat)
+        side = QWidget()
+        self.side = side
+        side_layout = QVBoxLayout(side)
+        side_layout.setContentsMargins(10, 0, 0, 0)
+        side_layout.addWidget(label("Task monitor", "section"))
+        self.status = label("Idle", "muted")
+        self.status.setWordWrap(True)
+        side_layout.addWidget(self.status)
+        self.tabs = QTabWidget()
+        self.plan = QTextEdit()
+        self.plan.setReadOnly(True)
+        self.log = QTextEdit()
+        self.log.setReadOnly(True)
+        self.tabs.addTab(self.plan, tr("Plan"))
+        self.tabs.addTab(self.log, tr("Activity"))
+        side_layout.addWidget(self.tabs, 1)
+        self.approval = label("No pending approval", "muted")
+        self.approval.setWordWrap(True)
+        side_layout.addWidget(self.approval)
+        approvals = QHBoxLayout()
+        self.yes = button("Approve", self.approve)
+        self.no = button("Reject", self.reject)
+        approvals.addWidget(self.yes)
+        approvals.addWidget(self.no)
+        side_layout.addLayout(approvals)
+        actions = QHBoxLayout()
+        self.pause_button = button("Pause", self.pause_resume)
+        self.cancel_button = button("Cancel task", self.cancel_current, "stop")
+        actions.addWidget(self.pause_button)
+        actions.addWidget(self.cancel_button)
+        side_layout.addLayout(actions)
+        split.addWidget(side)
+        split.setSizes([650, 400])
+        self.setAcceptDrops(True)
+        self.tray = QSystemTrayIcon(app_icon(), self)
+        menu = QMenu(self)
+        menu.addAction(tr("Show COCO"), self.showNormal)
+        menu.addAction(tr("Quit"), self.quit_app)
+        self.tray.setContextMenu(menu)
+        self.tray.setToolTip(tr("COCO local workspace"))
+        self.tray.activated.connect(self.tray_activated)
+        if QSystemTrayIcon.isSystemTrayAvailable():
+            self.tray.show()
+        self.network = None
+        try:
+            QNetworkInformation.loadDefaultBackend()
+            self.network = QNetworkInformation.instance()
+            if self.network:
+                self.network.reachabilityChanged.connect(self.network_changed)
+                self.network_changed(self.network.reachability())
+        except (AttributeError, RuntimeError):
+            pass
+        self.timer = QTimer(self)
+        self.timer.setInterval(650)
+        self.timer.timeout.connect(self.advance)
+        self.mode.currentIndexChanged.connect(self.update_indicators)
+        self.thinking.toggled.connect(self.update_indicators)
+        self.refresh()
+        if self.flow.needs_tick:
+            self.timer.start()
+
+    def model_settings(self):
+        if self.flow.models is None:
+            return
+        dialog = ModelDialog(self.flow.models, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.flow.select_provider(dialog.provider.currentData())
+            self.model_label.setText("Model · " + tr(self.flow.provider.name))
+
+    def enqueue_tool(self, ident, text):
+        self.flow.start_tool(ident, text, self.mode.currentData())
+        self.queue_changed()
+
+    def network_changed(self, reachability):
+        self.net_label.setText("İnternet: " + {"Online": "çevrimiçi", "Offline": "çevrimdışı", "Unknown": "bilinmiyor", "Local": "yerel", "Site": "yerel ağ"}.get(reachability.name, "bilinmiyor"))
+
+    def navigate(self, index, title=""):
+        self.pages.setCurrentIndex(index)
+        if index == 0:
+            self.refresh()
+        elif index == 1:
+            self.conversations.refresh()
+        elif index == 2:
+            self.task_browser.refresh()
+            if title == "Activity history":
+                self.task_browser.detail.setFocus()
+        elif index == 4:
+            self.files.refresh()
+        elif index == 6:
+            self.tool_center.refresh()
+
+    def attach_files(self):
+        paths, _ = QFileDialog.getOpenFileNames(self, "Yerel dosya ekle")
+        self.add_files(paths)
+
+    def open_workspace_editor(self):
+        from .workspace_editor import WorkspaceEditor
+        WorkspaceEditor(self.repo, self).exec()
+
+    def add_files(self, paths):
+        count = 0
+        for path in paths:
+            if Path(path).is_file():
+                self.repo.add_attachment(self.conversation_id, path)
+                count += 1
+        self.files.refresh()
+        self.refresh()
+        if count:
+            self.statusBar().showMessage(f"{count} yerel ek kaydı eklendi.", 4000)
+
+    def dragEnterEvent(self, event):
+        if event.mimeData().hasUrls():
+            event.acceptProposedAction()
+
+    def dropEvent(self, event):
+        if event.mimeData().hasUrls():
+            self.add_files([url.toLocalFile() for url in event.mimeData().urls() if url.isLocalFile()])
+            event.acceptProposedAction()
+
+    def last_user_message(self):
+        return next((r["body"] for r in reversed(self.repo.messages(self.conversation_id))
+                     if r["role"] == "You"), None)
+
+    def repeat_message(self, message):
+        if not message:
+            return
+        self.flow.start(message, self.mode.currentData(), self.thinking.isChecked(),
+                        self.conversation_id, record_message=False)
+        self.queue_changed()
+
+    def edit_message(self):
+        message = self.last_user_message()
+        if message is None:
+            self.statusBar().showMessage("Düzenlenecek mesaj yok.", 3000)
+            return
+        value, ok = QInputDialog.getMultiLineText(self, "Son mesajı düzenle", "Mesaj", message)
+        if ok and value.strip():
+            self.repo.edit_last_message(self.conversation_id, value.strip())
+            self.repeat_message(value.strip())
+
+    def regenerate(self):
+        self.repeat_message(self.last_user_message())
+
+    def copy_code(self):
+        code = last_code(self.repo.messages(self.conversation_id))
+        if code is None:
+            self.statusBar().showMessage("Kopyalanacak kod bloğu yok.", 3000)
+        else:
+            QApplication.clipboard().setText(code)
+            self.statusBar().showMessage("Kod panoya kopyalandı.", 3000)
+
+    def new_chat(self):
+        self.open_chat(self.repo.new_conversation())
+
+    def open_chat(self, ident):
+        self.conversation_id = ident
+        self.repo.set_setting("conversation_id", ident)
+        self.navigate(0)
+        self.refresh()
+
+    def queue_changed(self):
+        self.refresh()
+        if self.flow.needs_tick:
+            self.timer.start()
+        else:
+            self.timer.stop()
+
+    def tray_activated(self, reason):
+        if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
+            self.showNormal()
+            self.activateWindow()
+
+    def send(self):
+        message = self.input.text().strip()
+        if not message:
+            return
+        try:
+            self.flow.start(message, self.mode.currentData(), self.thinking.isChecked(), self.conversation_id)
+        except Exception as exc:
+            QMessageBox.warning(self, tr("Could not start task"), str(exc))
+            return
+        self.input.clear()
+        self.refresh()
+        if self.flow.needs_tick:
+            self.timer.start()
+
+    def advance(self):
+        before = self.flow.task
+        self.flow.tick()
+        self.refresh()
+        after = self.flow.get(before["id"]) if before else self.flow.task
+        if self.pages.currentIndex() == 2:
+            self.task_browser.refresh()
+        if not self.flow.needs_tick:
+            self.timer.stop()
+        if after and (not before or before["status"] != after["status"]):
+            messages = {APPROVAL: "A simulated step needs approval",
+                        COMPLETED: "Simulated task completed", FAILED: "Simulated task failed"}
+            if after["status"] in messages and self.repo.setting("notifications", True) and self.tray.isVisible():
+                self.tray.showMessage("COCO", tr(messages[after["status"]]))
+
+    def approve(self):
+        self.flow.approve()
+        self.refresh()
+        if self.flow.needs_tick:
+            self.timer.start()
+
+    def reject(self):
+        self.flow.reject()
+        self.queue_changed()
+
+    def pause_resume(self):
+        if self.flow.task and self.flow.task["status"] == PAUSED:
+            self.flow.resume()
+        else:
+            self.flow.pause()
+        self.queue_changed()
+
+    def stop(self):
+        self.timer.stop()
+        self.flow.emergency_stop()
+        self.queue_changed()
+
+    def cancel_current(self):
+        task = self.flow.task
+        if task:
+            self.flow.cancel(task["id"])
+        self.queue_changed()
+
+    def refresh(self):
+        self.update_indicators()
+        attachments = self.repo.attachments(self.conversation_id)
+        self.attachment_label.setText("Ekler · " + ", ".join(Path(r["path"]).name for r in attachments)
+                                      if attachments else "")
+        self.attachment_label.setVisible(bool(attachments))
+        self.history.setHtml("<html><body>" + "<hr>".join(
+            render_message(r) for r in self.repo.messages(self.conversation_id)) + "</body></html>")
+        self.history.verticalScrollBar().setValue(self.history.verticalScrollBar().maximum())
+        t = self.flow.task
+        active = self.flow.active
+        self.yes.setEnabled(bool(t and t["status"] == APPROVAL))
+        self.no.setEnabled(bool(t and t["status"] == APPROVAL))
+        self.pause_button.setEnabled(bool(t and t["status"] in (RUNNING, PAUSED)))
+        self.pause_button.setText(tr("Resume" if t and t["status"] == PAUSED else "Pause"))
+        self.cancel_button.setEnabled(active)
+        if not t:
+            self.status.setText(tr("Idle"))
+            self.plan.setPlainText(tr("No task yet."))
+            self.log.clear()
+            self.approval.setText(tr("No pending approval"))
+            return
+        self.status.setText(f'{tr(t["status"])} · {t["index"]}/{len(t["plan"])} adım'
+                            + (" · Kuyruk duraklatıldı" if self.flow.paused else ""))
+        lines = ["Amaç: " + t["objective"], "Mod: " + tr(t["mode"]), ""]
+        for i, step in enumerate(t["plan"]):
+            marker = "✓" if i < t["index"] else ("→" if i == t["index"] and active else "·")
+            lines.append(f"{marker}  {i + 1}. {display(step)}")
+        lines.extend(["", "Doğrulama: " + display(t["validation"]), "Özet: " + display(t["summary"] or "Pending")])
+        self.plan.setPlainText("\n".join(lines))
+        self.log.setPlainText("\n".join(display(e) for e in self.repo.events(t["id"])))
+        self.approval.setText("Simülasyon onayı: " + display(t["plan"][t["index"]])
+                              + "\nAraç: " + self.flow.tools.tools[self.flow.planned_tool(t)].title + " · Hedef: yerel simülasyon"
+                              + "\nEtki: bir gösterim adımı ilerler"
+                              if t["status"] == APPROVAL else tr("No pending approval"))
+
+    def update_indicators(self, *_):
+        tasks = self.flow.all()
+        queued = sum(t["status"] == QUEUED for t in tasks)
+        running = sum(t["status"] in (PLANNING, RUNNING, APPROVAL, PAUSED) for t in tasks)
+        self.queue_label.setText(tr("Queue paused" if self.flow.paused else "Queue ready")
+                                 + f" · {queued} sırada · {running} etkin")
+        self.mode_label.setText(self.mode.currentText() + "\n" + tr("Thinking") + " "
+                                + tr("on" if self.thinking.isChecked() else "off"))
+
+    def settings(self, memory=False):
+        dialog = SettingsDialog(self.repo, self)
+        if memory:
+            dialog.memories.setFocus()
+        dialog.exec()
+        apply_theme(self.repo)
+
+    def quit_app(self):
+        self.quitting = True
+        self.timer.stop()
+        self.flow.shutdown()
+        self.tray.hide()
+        self.repo.close()
+        QApplication.instance().quit()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if (event.type() == event.Type.WindowStateChange and self.isMinimized()
+                and hasattr(self, "tray") and self.tray.isVisible()
+                and self.repo.setting("minimize_to_tray", True)):
+            QTimer.singleShot(0, self.hide)
+
+    def closeEvent(self, event):
+        if not self.quitting and self.repo.setting("close_to_tray", False) and self.tray.isVisible():
+            self.hide()
+            event.ignore()
+            return
+        if not self.quitting:
+            self.quitting = True
+            self.timer.stop()
+            self.flow.shutdown()
+            self.tray.hide()
+            self.repo.close()
+        event.accept()

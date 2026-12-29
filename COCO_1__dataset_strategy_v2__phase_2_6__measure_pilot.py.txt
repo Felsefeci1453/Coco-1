@@ -1,0 +1,97 @@
+"""Measure explicitly selected first-article excerpts; never approve training."""
+import csv
+import hashlib
+import json
+import re
+from html.parser import HTMLParser
+from pathlib import Path
+from tokenizers import Tokenizer
+
+BASE = Path(__file__).resolve().parent
+PILOT = BASE / "legislation_pilot_v1"
+TOKENIZER = BASE.parents[1] / "tokenizer/phase6_2_realdata_benchmark/CANDIDATES/hf_byte_bpe/tokenizer.json"
+EXPECTED = "ec3da135a6d34e558d2bca42fac6e0390545dcb0f3b30c9811a3e74db4a72f73"
+
+
+class Paragraphs(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.body = False
+        self.skip = 0
+        self.current = None
+        self.paragraphs = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "body":
+            self.body = True
+        if tag in ("style", "script"):
+            self.skip += 1
+        if self.body and tag == "p":
+            self.current = []
+        if self.current is not None and tag == "br":
+            self.current.append(" ")
+
+    def handle_endtag(self, tag):
+        if tag in ("style", "script"):
+            self.skip -= 1
+        if tag == "p" and self.current is not None:
+            value = " ".join("".join(self.current).split())
+            if value:
+                self.paragraphs.append(value)
+            self.current = None
+        if tag == "body":
+            self.body = False
+
+    def handle_data(self, data):
+        if self.current is not None and not self.skip:
+            self.current.append(data)
+
+
+def main():
+    if hashlib.sha256(TOKENIZER.read_bytes()).hexdigest() != EXPECTED:
+        raise ValueError("Onaylı tokenizer SHA256 uyuşmuyor")
+    tokenizer = Tokenizer.from_file(str(TOKENIZER))
+    manifest = json.loads((PILOT / "download_manifest.json").read_text(encoding="utf-8"))
+    rows = []
+    excerpts = []
+    for record in manifest["documents"]:
+        if record["status"] != "downloaded":
+            continue
+        raw = (PILOT / record["file"]).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != record["sha256"]:
+            raise ValueError("Ham dosya özeti uyuşmuyor")
+        parser = Paragraphs()
+        parser.feed(raw.decode("cp1254", errors="strict"))
+        paragraphs = parser.paragraphs
+        start = next(i for i, p in enumerate(paragraphs)
+                     if re.match(r"(?i)^madde\s+1\s*[-–]", p))
+        end = next(i for i in range(start + 1, len(paragraphs))
+                   if re.match(r"(?i)^madde\s+2\s*[-–]", paragraphs[i]))
+        # Stop at the first heading preceding article 2, using reviewed boundaries.
+        count = {"4721": 3, "6102": 2}[record["law"]]
+        selected = paragraphs[start:start + count]
+        if start + count > end:
+            raise ValueError("Beklenmeyen madde sınırı")
+        text = "\n\n".join(selected)
+        encoded = tokenizer.encode(text, add_special_tokens=False)
+        decoded = tokenizer.decode(encoded.ids, skip_special_tokens=False)
+        sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        words = re.findall(r"[\wçğıöşüÇĞİÖŞÜ]+", text.lower())
+        rows.append({"law": record["law"], "url": record["url"],
+                     "raw_sha256": record["sha256"], "excerpt_sha256": sha,
+                     "excerpt_bytes": len(text.encode("utf-8")),
+                     "tokens": len(encoded.ids), "words": len(words),
+                     "replacement_characters": text.count("\ufffd"),
+                     "roundtrip": decoded == text, "exact_duplicate": sha in excerpts,
+                     "approval": "quarantine"})
+        excerpts.append(sha)
+        with (PILOT / (record["law"] + "_article1.txt")).open("x", encoding="utf-8") as f:
+            f.write(text)
+    with (PILOT / "measurements.json").open("x", encoding="utf-8") as f:
+        json.dump({"tokenizer_sha256": EXPECTED, "documents": rows,
+                   "training_approved_tokens": 0}, f, ensure_ascii=False, indent=2)
+    print(json.dumps(rows, ensure_ascii=True, indent=2))
+
+
+if __name__ == "__main__":
+    main()

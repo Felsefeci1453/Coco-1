@@ -1,0 +1,28 @@
+# Lisans kanıtları ve kapsam
+
+İnceleme tarihi 27 Aralık 2026. Bu çalışma hukuki görüş veya eğitim izni oluşturmaz. Kaynakların yayıncı beyanları ile belirli metinlerin hak zinciri farklıdır.
+
+## Karantina
+
+[İnsan inceleme paketleri](QUARANTINE_HUMAN_REVIEW_PACKETS.md) her belgenin sabit bağlantısını, yerel metin özetini, önceki ölçümünü, belirsizliklerini ve sonraki kontrolünü içerir. 12 ayrı belge karantinada kaldı. Metin SHA256 değerleri yerel kayıtlarla eşleşti. Önceki partilerde aynı revizyonun farklı metin çıkarımları bulunuyor. Paket son partiye dayanır ve farklı özetlerin sayısını gösterir. Bunlar ek eser veya ek eğitim tokenı sayılmaz.
+
+Wikimedia için [kullanım koşulları](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use#Licensing_of_Content) katkıcı metnini açıklar. [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/legalcode) ve [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode.en), lisans verenin sahip olduğu haklar için koşullu çoğaltma ve uyarlama izni verir. Paylaşımda uygun atıf, lisans bağlantısı ve değişiklik bildirimi gerekir. BY-SA için paylaşılan uyarlamanın lisansı ayrıca değerlendirilir. Gizlilik, kişilik hakları ve üçüncü taraf malzemesi otomatik temizlenmez. [CC yapay zekâ rehberi](https://creativecommons.org/using-cc-licensed-works-for-ai-training-2/) lisansın ve olası yasal istisnaların somut kullanıma göre değerlendirilmesini önerir. Model ağırlıklarının lisans durumu hakkında kesin hüküm verilmedi.
+
+Ömer Seyfettin’in ölüm yılı için [TDK kaynağı](https://tdk.gov.tr/wp-content/uploads/2020/12/Feyzi-Ersoy-_-%C3%96MER-SEYFETT%C4%B0N-_-6-Kopya.pdf) ve [5846 sayılı Kanun madde 27](https://www.mevzuat.gov.tr/mevzuatmetin/1.3.5846.pdf?dil=tr-tr) incelendi. Özgün eser için Türkiye’de süre değerlendirmesi yapılabilir. Modern edisyon, çeviri ve katkıcı metni ile diğer ülkelerin kuralları ayrıca incelenmelidir.
+
+## Yeni adaylar
+
+- [MaCoCu-tr](https://www.clarin.si/repository/xmlui/handle/11356/1802) ve [MaCoCu-tr-en](https://www.clarin.si/repository/xmlui/handle/11356/1816) kayıtları CC0 gösterir. Kayıtlar web taramasından üretilmiştir. [CC0](https://creativecommons.org/publicdomain/zero/1.0/) yalnız hak sahibinin vazgeçebildiği hakları kapsar. Özgün sitelerin ve çevirilerin hakları için belge URL’si bazında ayrı kanıt gerekir. Yayıncı ayrıca kaldırma taleplerini açıklar.
+- [Python Türkçe belgeleri](https://github.com/python/python-docs-tr) katkı anlaşmasında CC0, [Python kaynak belgelerinde](https://github.com/python/cpython/blob/main/Doc/license.rst) PSF License v2 belirtilir. Üçüncü taraf ekleri ve dal sürümleri kontrol edilmelidir.
+- [Teksas Üniversitesi açık ders kitabı](https://sites.utexas.edu/openaccess/2021/03/04/open-educational-resource-oer-spotlights/) CC BY-SA 4.0 beyan eder. Dış metin, video ve görseller ayrı incelenmelidir.
+- [ULUTÜRKAD](https://dergipark.org.tr/tr/pub/uluturkad/page/21348) CC BY 4.0 ve OAI-PMH bildirir. Dergi politikası her makaledeki istisnaları çözmez. [Mantık Araştırmaları](https://dergipark.org.tr/tr/pub/mader/page/22103) CC BY-NC-ND bildirir ve genel ticari kullanım için ayrı izin gerektirir.
+- [Real-TurnTurk](https://huggingface.co/datasets/tugrulbayrak/Real-TurnTurk) kartında Apache 2.0 beyanı vardır. Katılımcı rızası, metin kullanım amacı ve ses/görüntü kapsamı ayrıca doğrulanmalıdır.
+- [TÜBA örnek ders notu](https://acikders.tuba.gov.tr/pluginfile.php/4392/mod_resource/content/%202/hafta01-para-%28s1%2C1%29.pdf) CC BY-NC-SA 3.0 bildirir. Ticari kullanım kısıtı nedeniyle bekletilir.
+
+Katalog bir kaynak keşif listesidir. Boş doğrulanmış token alanı ölçüm yapılmadığı anlamına gelir. Hiçbir yeni kaynak eğitim için onaylanmadı.
+
+## Ek ölçek adayları
+
+[Bianet](https://d-ataman.github.io/bianet/) yayıncısı 3.214 Türkçe makale ve hizalı Kürtçe veya İngilizce çeviriler için CC BY-SA 4.0 bildirir. [OPUS kaydı](https://github.com/Helsinki-NLP/OPUS/blob/main/corpus/Bianet/v1/README) aynı kapsamı açıklar. Atıf ve paylaşılan uyarlama koşulları, haberlerdeki alıntılar ve kişisel bilgiler ayrıca incelenmelidir. Belge veya token ölçümü yapılmadı.
+
+[Mevzuat Bilgi Sistemi](https://mevzuat.gov.tr/hakkimizda) güncel mevzuat metinleri sunar. [5846 sayılı Kanun madde 31](https://www.mevzuat.gov.tr/mevzuatmetin/1.3.5846.pdf?dil=tr-tr) resmen yayımlanan belirli mevzuat ve kararlar için serbest yararlanma hükmü içerir. Bu hüküm tüm siteye, açıklamalara veya üçüncü taraf eserlere genellenemez. Sürüm, erişim yöntemi ve kişisel veri incelemesi gerekir. Sayısal eğitim arzı ölçülmedi.

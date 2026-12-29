@@ -1,0 +1,70 @@
+# COCO-1 Masaüstü Uygulama Raporu
+
+Güncel v0.1 sonuçları [yayın raporunda](docs/release-v0.1.md) yer alır. Önceki fazların kayıtları aşağıdadır.
+
+**Güncel Faz 4:** Araç Merkezi, model sağlayıcı seçimi ve simülasyon görev bütünleşmesi tamamlandı. 36 masaüstü testi geçti. Windows paketi dist-phase4/COCO/COCO.exe konumunda doğrulandı. Ayrıntılar için [Faz 4 raporu](docs/phase4.md) belgesine bakın. Aşağıdaki bölümler önceki teslimleri anlatır.
+
+## Faz 3 — Yerel metin çalışma alanı
+
+Dosya Merkezi üzerinden kullanıcı tarafından açılan bir metin editörü eklendi. Proje klasörleri yerel ayarlarda saklanır. Seçilen klasörün doğrudan içeriği listelenir ve dosya adına göre süzülür. UTF-8 metinler açılabilir, düzenlenebilir ve yeni dosyaya kaydedilebilir. Kaydetmeden önce farklar görüntülenebilir. Kaydetme ve geri yükleme kullanıcı onayı ister. Düzenleme öncesi içerik ve doğrulanan yeni içerik SQLite sürüm geçmişine eklenir. Geri yükleme, mevcut içeriği de geçmişe alır ve yazılan metni yeniden okuyarak karşılaştırır.
+
+Şema sürüm 4, önceki verilere sürüm tablosu ekler. Metin sürümleri tam içerik olarak yerelde saklanır. Editörün metin sınırı 2 MB'dır. Qt metin düzenleyicisi satır sonlarını kaydederken dönüştürebilir.
+
+## Faz 3 doğrulaması
+
+| Kontrol | Geçti | Başarısız | Atlandı |
+|---|---:|---:|---:|
+| Masaüstü testleri | 27 | 0 | 0 |
+
+Yeni dört test geçici klasörlerde oluşturma, düzenleme, geri yükleme, fark üretme, listeleme, arama ve sürüm kayıtlarını kapsar. PyInstaller paketi `dist-phase3/COCO/COCO.exe` konumunda oluşturuldu. Paketli uygulamanın ekran dışı açılış denemesi 0 çıkış koduyla tamamlandı. Tokenizer testleri bu fazda tekrar çalıştırılmadı. Önceki sonuç aşağıda tarihsel bilgi olarak yer alır.
+
+## Faz 3 kapsam sınırları
+
+Klasör listesi gezinme kolaylığıdır. Dosya seçici başka konumları da seçebilir. Seçilen klasörlerle sınırlandırılmış erişim, izin modlarına bağlı gerçek dosya yetkilendirmesi ve görev kuyruğuyla dosya işlemi bütünleşmesi uygulanmadı. Klasör dışına erişimin reddedilmesi test edilmedi. Dosya işlemleri kullanıcı tarafından başlatılır. Mevcut üç izin modu simülasyon için geçerlidir. Editör veya ajan komut çalıştırmaz. Tokenizer dosyaları değiştirilmedi.
+
+## Önceki masaüstü teslimi
+
+## Teslim edilenler
+
+Windows üzerinde çalışan PySide6 masaüstü uygulaması ve PyInstaller tek klasör paketi hazırlanmıştır. Kaynak kod `coco_desktop/` ve `main.py` içindedir. Kurulum ve PowerShell komutları [README](README.md) belgesindedir.
+
+- Türkçe gezinme, koyu/açık tema, vurgu rengi ve yazı boyutu ayarları
+- Yerel sohbet geçmişi, arama, Markdown gösterimi, kod blokları, kod kopyalama ve Markdown dışa aktarma
+- Son mesajı düzenleme ve yeni simülasyon yanıtı oluşturma
+- Üç görünür izin seçeneği ve bağımsız Düşünme Modu
+- Kalıcı sıralı görev kuyruğu, sıralama, duraklatma, sürdürme ve iptal
+- Simülasyon için genel acil durdurma ve kalıcı görev geçmişi
+- Plan, işlem, onay, hata, doğrulama ve özet görüntüleme
+- Yerel dosya yolu kayıtları, sohbet eki görünümü ve dosya merkezi
+- Hafıza kayıtlarını düzenleme ve silme, SQLite yedeği
+- Sistem tepsisi, bildirim tercihleri ve model/bağlantı durumu
+- Değiştirilebilir sağlayıcı sözleşmesi ve yerel deneme modeli
+
+[Çalışan sohbet ekranı](preview.png) ve [görev geçmişi ekranı](tasks-preview.png) Qt uygulamasından örnek verilerle, ekran dışı görüntüleme kullanılarak alınmıştır.
+
+## Doğrulama
+
+| Çalıştırılan test | Geçti | Başarısız | Atlandı |
+|---|---:|---:|---:|
+| Masaüstü birim testleri | 23 | 0 | 0 |
+| Mevcut tokenizer testleri | 13 | 0 | 0 |
+
+Masaüstü testleri Türkçe kontrolleri, tema tercihlerini, sohbet ve ek kayıtlarının yeniden açılışını, görev sırasını, onay ve reddi, duraklatma ve durdurmayı kapsar. Kaynaktan ekran dışı açılış denemesi başarılıdır. Tokenizer testlerinde iki bağımlılık kullanımdan kaldırma uyarısı görüldü.
+
+## Sınırlar
+
+İzin modları yalnızca simüle edilen adımların onay davranışını değiştirir. Gerçek erişim denetimi veya güvenlik sınırı sağlamaz. İstenen güvenlik yetkilendirme bileşenleri, çalışma alanı erişim kısıtları ve güvenlik odaklı dosya işlemleri uygulanmadı. Gerçek araç çağrıları, dosya değişiklik önizlemesi ve geri yükleme bulunmuyor. Dosya ekleri yalnızca yolları kaydeder.
+
+Gerçek model çıkarımı, ses, web araştırması, proje yönetimi ve zamanlama uygulanmadı. Windows oturum açılışında otomatik başlatma yapılandırılmadı. Metinler ve hafıza kayıtları yerel veritabanında saklanır. Gizli bilgileri bu alanlara girmeyin.
+
+Mevcut ajan motorunun güvenlik odaklı testleri bu çalışmada yürütülmedi. Gerçek araçlar, model çıkarımı, çalışma alanı kısıtları, dosya geri yükleme, fiziksel tepsi bildirimleri ve Windows oturum açılışı için testler yürütülmedi.
+
+## Sonraki öneri
+
+Uzun süren model sağlayıcıları için Qt sinyalleriyle çalışan yaşam döngüsünü ekleyin. Ardından gerçek bir yerel sağlayıcıyı hedef donanımda ölçün. Proje kayıtları ve daha kapsamlı yerel belge görüntüleme ayrı aşamalardır.
+
+Tokenizer kaynakları, deneyler ve raporlar değiştirilmedi. Model eğitimi veya model/veri indirmesi yapılmadı.
+
+## Paket doğrulaması
+
+PyInstaller paketi `dist-tr/COCO/COCO.exe` konumunda oluşturuldu. Paketli uygulamanın hem Windows hem ekran dışı Qt açılış denemeleri sıfır çıkış koduyla tamamlandı. İlk paketleme girişimi eski çıktı dizininde kullanımda olan bir Qt dosyasına takıldı. Güncel paket ayrı dizine oluşturuldu. Eski `dist/COCO` çıktısı eksik kalmış olabilir ve kullanılmamalıdır.

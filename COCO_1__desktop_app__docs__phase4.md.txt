@@ -1,0 +1,23 @@
+# Faz 4 — Araç Merkezi ve model sağlayıcıları
+
+## Kullanım
+
+Araç Merkezi bölümünde kategori, açıklama, kullanılabilirlik ve simülasyon durumu gösterilir. Bir aracı seçip kullanılabilirlik tercihini değiştirebilir veya metin girerek Görev kuyruğuna ekle düğmesini kullanabilirsiniz. Görevlerim bölümünde ilerleme, araç sonucu ve geçmiş incelenir. Duraklatma, sürdürme, iptal ve genel durdurma mevcut kuyruk üzerinden çalışır.
+
+Ana penceredeki Model düğmesi sağlayıcı yapılandırmasını açar. Standart deneme modeli ve kısa yanıt modeli yerel olarak çalışır. Seçim sonraki görevlere uygulanır. Düşünme Modu amaç inceleme, sonuç önizleme ve sözcük sayma adımlarını gösterir. Yanıt ve planlar simülasyondur.
+
+## Mimari ve sınırlar
+
+- models.py, BaseModelProvider ve gelecekteki LocalModelProvider sözleşmelerini içerir. Gerçek model arka ucu bağlı değildir.
+- ProviderRegistry seçimi SQLite içinde saklar. Kuyruk her görev için sağlayıcı kimliğini kaydeder.
+- mock_tools.py, Adım benzetimi, Metin önizlemesi ve Sözcük sayacı tanımlarını içerir. Araç kullanılabilirliği yerelde saklanır. Bir araç görev başlatıldıktan sonra kapatılırsa ilgili çağrı başarısız olur.
+- tool_center.py, araç ekranını ve model yapılandırmasını sunar.
+- queue.py, hem sohbet hem araç görevlerini sırayla ilerletir. Önceki oturumda kesilen etkin görevler otomatik tekrarlanmaz.
+- Araçlar yalnızca bellekte metin işler. Dosya değiştirme, komut çalıştırma, ağ hizmeti veya gerçek model çıkarımı içermez. Kullanıcının mevcut metin editörü ayrı kalır.
+- İzin modları simülasyon onay davranışını gösterir. Gerçek erişim yetkilendirmesi sağlamaz.
+
+## Doğrulama
+
+Windows üzerinde 36 masaüstü testi geçti. Başarısız ve atlanan test sayısı 0. Yeni 9 test araç kaydı ve kullanılabilirliği, sağlayıcı seçimi ve görev anlık seçimi, soyut sözleşmeler, Düşünme Modu, sıralı yürütme, duraklatma, iptal, onay ve yeniden açılışta geçmişi kapsar. Kaynak uygulamanın ekran dışı açılış denemesi ve paketli uygulamanın açılış denemesi 0 çıkış koduyla tamamlandı.
+
+PyInstaller çıktısı dist-phase4/COCO/COCO.exe konumundadır. Dağıtımda COCO klasörünün tamamını birlikte tutun. Tokenizer testleri bu fazda çalıştırılmadı ve tokenizer dosyaları değiştirilmedi. Model indirilmedi veya eğitilmedi.

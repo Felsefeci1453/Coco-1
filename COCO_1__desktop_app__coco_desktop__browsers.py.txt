@@ -1,0 +1,199 @@
+"""Desktop views for conversations and persistent task history."""
+from datetime import datetime
+
+from PySide6.QtCore import QDate
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QFileDialog, QHBoxLayout,
+    QLabel, QLineEdit, QListWidget, QMessageBox, QPushButton, QSplitter,
+    QTextEdit, QVBoxLayout, QWidget)
+from PySide6.QtCore import Qt
+
+from .i18n import tr, display
+from .queue import (STATES, QUEUED, IN_PROGRESS, TERMINAL)
+
+
+def stamp(value):
+    return datetime.fromtimestamp(value).strftime("%Y-%m-%d %H:%M:%S") if value else "—"
+
+
+class ConversationBrowser(QWidget):
+    def __init__(self, repo, open_chat):
+        super().__init__()
+        self.repo, self.open_chat = repo, open_chat
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel(tr("Conversation history"), objectName="section"))
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Sohbetlerde ara")
+        self.search.textChanged.connect(self.refresh)
+        layout.addWidget(self.search)
+        self.items = QListWidget()
+        self.items.itemDoubleClicked.connect(lambda _: self.open_selected())
+        layout.addWidget(self.items)
+        button = QPushButton(tr("Open conversation"))
+        button.clicked.connect(self.open_selected)
+        layout.addWidget(button)
+        export = QPushButton("Sohbeti Markdown olarak dışa aktar")
+        export.clicked.connect(self.export_selected)
+        layout.addWidget(export)
+
+    def refresh(self, *_):
+        self.items.clear()
+        self.ids = []
+        for row in self.repo.conversations():
+            query = self.search.text().casefold()
+            if query and query not in row["title"].casefold() and not any(
+                    query in m["body"].casefold() for m in self.repo.messages(row["id"])):
+                continue
+            self.ids.append(row["id"])
+            self.items.addItem(tr(row["title"]) + " · " + stamp(row["created"]))
+
+    def open_selected(self):
+        index = self.items.currentRow()
+        if index >= 0:
+            self.open_chat(self.ids[index])
+
+    def export_selected(self):
+        index = self.items.currentRow()
+        if not 0 <= index < len(self.ids):
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Sohbeti dışa aktar", "sohbet.md", "Markdown (*.md)")
+        if not path:
+            return
+        from pathlib import Path
+        try:
+            text = "\n\n".join("## " + tr(m["role"]) + " · " + stamp(m["created"])
+                               + "\n\n" + display(m["body"])
+                               for m in self.repo.messages(self.ids[index]))
+            Path(path).write_text(text, encoding="utf-8")
+        except OSError:
+            QMessageBox.warning(self, "Dışa aktarma başarısız", "Dosya yazılamadı.")
+
+
+class TaskBrowser(QWidget):
+    def __init__(self, controller, changed):
+        super().__init__()
+        self.queue, self.changed = controller, changed
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel(tr("Tasks & execution history"), objectName="section"))
+        filters = QHBoxLayout()
+        self.search = QLineEdit()
+        self.search.setPlaceholderText(tr("Search tasks"))
+        self.status = QComboBox()
+        for value in ("All statuses", *STATES):
+            self.status.addItem(tr(value), value)
+        self.date_enabled = QCheckBox(tr("From"))
+        self.date = QDateEdit(QDate.currentDate())
+        self.date.setCalendarPopup(True)
+        filters.addWidget(self.search, 1)
+        filters.addWidget(self.status)
+        filters.addWidget(self.date_enabled)
+        filters.addWidget(self.date)
+        layout.addLayout(filters)
+        split = QSplitter(Qt.Orientation.Horizontal)
+        self.items = QListWidget()
+        self.detail = QTextEdit()
+        self.detail.setReadOnly(True)
+        split.addWidget(self.items)
+        split.addWidget(self.detail)
+        split.setSizes([330, 500])
+        layout.addWidget(split, 1)
+        actions = QHBoxLayout()
+        self.pause = QPushButton(tr("Pause queue"))
+        self.pause.clicked.connect(self.toggle)
+        actions.addWidget(self.pause)
+        for title, callback in [("↑ Move", lambda: self.move(-1)),
+                                ("↓ Move", lambda: self.move(1)),
+                                ("Cancel task", self.cancel),
+                                ("Delete record", self.delete)]:
+            b = QPushButton(tr(title))
+            b.clicked.connect(callback)
+            actions.addWidget(b)
+        layout.addLayout(actions)
+        self.search.textChanged.connect(self.refresh)
+        self.status.currentIndexChanged.connect(self.refresh)
+        self.date_enabled.toggled.connect(self.refresh)
+        self.date.dateChanged.connect(self.refresh)
+        self.items.currentRowChanged.connect(self.show_detail)
+        self.ids = []
+
+    def selected(self):
+        index = self.items.currentRow()
+        return self.ids[index] if 0 <= index < len(self.ids) else None
+
+    def refresh(self, *_):
+        selected = self.selected()
+        self.items.blockSignals(True)
+        self.items.clear()
+        self.ids = []
+        query = self.search.text().casefold()
+        status = self.status.currentData()
+        tasks = self.queue.all()
+        tasks.sort(key=lambda t: (t["status"] != QUEUED, t.get("position", 0)
+                                  if t["status"] == QUEUED else -t.get("created", 0)))
+        for t in tasks:
+            if status != "All statuses" and t["status"] != status:
+                continue
+            if query and query not in (t.get("title", "") + " " + t["objective"]).casefold():
+                continue
+            if self.date_enabled.isChecked() and QDate.fromString(
+                    datetime.fromtimestamp(t["created"]).strftime("%Y-%m-%d"), "yyyy-MM-dd") < self.date.date():
+                continue
+            self.ids.append(t["id"])
+            self.items.addItem(tr(t["status"]) + " · " + t.get("title", t["objective"][:48]))
+        self.items.blockSignals(False)
+        if self.ids:
+            self.items.setCurrentRow(self.ids.index(selected) if selected in self.ids else 0)
+        else:
+            self.detail.clear()
+        self.pause.setText(tr("Resume queue" if self.queue.paused else "Pause queue"))
+
+    def show_detail(self, *_):
+        ident = self.selected()
+        t = self.queue.get(ident) if ident else None
+        if not t:
+            self.detail.clear()
+            return
+        lines = ["Görev: " + t["id"], "Başlık: " + t.get("title", ""),
+                 "Durum: " + tr(t["status"]), "Oluşturulma: " + stamp(t.get("created")),
+                 "Başlangıç: " + stamp(t.get("started")), "Bitiş: " + stamp(t.get("finished")),
+                 "Mod: " + tr(t["mode"]), "Düşünme: " + tr("on" if t["thinking"] else "off"),
+                 "", "İstek: " + t["objective"], "", "Plan:"]
+        lines += [f'{i+1}. {display(step)}' + (" ✓" if i < t["index"] else "")
+                  for i, step in enumerate(t["plan"])]
+        lines += ["", "Doğrulama: " + display(t.get("validation", "Pending")),
+                  "Değiştirilen dosyalar: " + (", ".join(t.get("modified_files", [])) or "Yok"),
+                  "Özet: " + display(t.get("summary") or "Pending"), "", "Araç çağrıları:"]
+        for call in t.get("tool_calls", []):
+            result = call.get("result", {})
+            description = display(result.get("result", "")) if isinstance(result, dict) else str(result)
+            lines.append(stamp(call.get("time")) + "  " + call["tool"] + " · " +
+                         (display(call["error"]) if call.get("error") else description))
+        lines += ["", "Onay kararları:"]
+        lines += [stamp(a.get("time")) + f'  Adım {a["step"]+1}: ' + tr(a["decision"])
+                  for a in t.get("approvals", [])]
+        lines += ["", "Hatalar:", *t.get("errors", []), "", "Etkinlik:"]
+        lines += [stamp(r["created"]) + "  " + display(r["body"]) for r in self.queue.repo.history_events(ident)]
+        self.detail.setPlainText("\n".join(lines))
+
+    def toggle(self):
+        self.queue.pause_queue(not self.queue.paused)
+        self.changed()
+        self.refresh()
+
+    def move(self, delta):
+        if self.selected():
+            self.queue.move(self.selected(), delta)
+            self.changed()
+            self.refresh()
+
+    def cancel(self):
+        if self.selected():
+            self.queue.cancel(self.selected())
+            self.changed()
+            self.refresh()
+
+    def delete(self):
+        if self.selected() and QMessageBox.question(self, tr("Delete record"),
+                tr("Delete this finished or queued task and its history?")) == QMessageBox.StandardButton.Yes:
+            self.queue.delete(self.selected())
+            self.changed()
+            self.refresh()

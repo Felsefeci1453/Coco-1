@@ -1,0 +1,71 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtWidgets import QApplication
+from coco_desktop.window import MainWindow, SettingsDialog
+from coco_desktop.workflow import Repository
+from coco_desktop.chat_format import last_code, render_message
+
+class TurkishDesktopTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_turkish_controls_and_modes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            window = MainWindow(Path(directory) / "test.sqlite")
+            self.assertEqual(window.thinking.text(), "Düşünme Modu")
+            self.assertEqual(window.mode.count(), 3)
+            self.assertEqual(window.mode.itemText(0), "TAM ERİŞİM")
+            self.assertEqual(window.mode.itemData(0), "FULL ACCESS")
+            window.navigate(4)
+            self.assertEqual(window.pages.currentIndex(), 4)
+            window.panel_toggle.click()
+            self.assertTrue(window.side.isHidden())
+            window.panel_toggle.click()
+            window.close()
+
+    def test_attachments_persist_and_remove_reference(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "Türkçe.txt"
+            path.write_text("ç Ç ğ Ğ ı I İ i ö Ö ş Ş ü Ü", encoding="utf-8")
+            db = Path(directory) / "test.sqlite"
+            window = MainWindow(db)
+            window.add_files([str(path)])
+            self.assertEqual(window.files.items.count(), 1)
+            window.close()
+            repo = Repository(db)
+            self.assertEqual(repo.attachments()[0]["path"], str(path))
+            repo.remove_attachment(repo.attachments()[0]["id"])
+            self.assertTrue(path.exists())
+            repo.close()
+
+    def test_markdown_and_code_copy(self):
+        rows = [{"role": "COCO", "created": 1, "body": "**Merhaba**\n\n```python\nprint(42)\n```"}]
+        self.assertIn("Merhaba", render_message(rows[0]))
+        self.assertIn("print", render_message(rows[0]))
+        self.assertEqual(last_code(rows), "print(42)\n")
+
+    def test_repeat_does_not_duplicate_user_message(self):
+        with tempfile.TemporaryDirectory() as directory:
+            window = MainWindow(Path(directory) / "test.sqlite")
+            window.input.setText("Merhaba")
+            window.send()
+            window.regenerate()
+            self.assertEqual(len(window.repo.messages(window.conversation_id)), 1)
+            self.assertEqual(len(window.flow.queued()), 2)
+            window.close()
+
+    def test_appearance_persists(self):
+        with tempfile.TemporaryDirectory() as directory:
+            window = MainWindow(Path(directory) / "test.sqlite")
+            dialog = SettingsDialog(window.repo)
+            dialog.accent.setCurrentText("Mor")
+            dialog.font_size.setValue(16)
+            dialog.finish()
+            self.assertEqual(window.repo.setting("accent"), "Mor")
+            self.assertEqual(window.repo.setting("font_size"), 16)
+            window.close()

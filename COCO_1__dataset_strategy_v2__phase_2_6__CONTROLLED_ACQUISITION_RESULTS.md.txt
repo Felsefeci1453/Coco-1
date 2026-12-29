@@ -1,0 +1,22 @@
+# Kontrollü edinim sonuçları
+
+Hak değerlendirmesi indirmeden önce [kaydedildi](SOURCE_REVIEW.md). Yalnızca iki resmî kanun HTML'si alındı. Her yanıt için 4.000.000 bayt sınırı uygulandı. Kaynak tarafından yayımlanmış SHA256 bulunmadı. Aşağıdaki özetler indirilen baytlardan yerelde hesaplandı ve işlem öncesi yeniden doğrulandı.
+
+| Kanun | Bayt | SHA256 |
+| --- | ---: | --- |
+| 4721 | 1.451.532 | e12000cecba058a174c02cc7220f10a43e2dcc7f0da9f5a80de34fd129303bb8 |
+| 6102 | 2.908.042 | 2c96a4a0608b6dcb6a041a6fbb9f0c3a4be7578acb4b315aaa18481a0f8ed29c |
+
+[İndirme kaydı](legislation_pilot_v1/download_manifest.json) URL, zaman ve yanıt üstverisini içerir. HTML Windows-1254 olarak çözüldü. İlk 25 numaralı maddenin yalnızca başlangıç paragrafları seçildi. Bu seçim kanunların tamamını veya rastgele örneklemi temsil etmez.
+
+[Ölçüm özeti](article_sample_v2/summary.json) 49 paragraf ve 2.128 token gösterir. 49/49 kodlama-çözme eşleşti. 6102-5 not/karakter/e-posta örüntüsü kontrolünde dışlandı. Kalan örneklerde tam eşleşme veya 0,85 sözcük üçlüleri Jaccard eşiğinde yakın eşleşme bulunmadı. Bu kontrol yalnızca bu örnekler arasındadır. Önceki veriyle kaynaklar arası karşılaştırma yapılmadı.
+
+[Kalite göstergelerinde](article_sample_v2/quality_indicators.json) 29 paragraf Türkçe durak sözcük eşiğini geçti, 20 belirsiz kaldı. Bu basit gösterge dil doğrulaması değildir. Değiştirme karakteri ve e-posta örüntüsü saptanmadı. Kişisel veri ve üçüncü taraf içerik incelemesi tamamlanmadı.
+
+## Depolama
+
+İndirme ham boyutu 4.359.574 bayttır. Ölçüm anında Phase 2.3–2.6 dizinlerinin mantıksal dosya boyutu toplamı 17.684.565 bayt, 80.000.000.000 bayt yapılandırılmış sınırdan kalan 79.982.315.435 bayttı. Fiziksel boş alan aynı ölçümde 116.922.437.632 bayttı. 10 GB fiziksel rezerv sonrası 106.922.437.632 bayt kalır. Raporlar eklendikçe mantıksal toplam değişir. Disk blokları ve diğer proje dizinleri bu mantıksal toplama dahil değildir.
+
+## Yeniden çalıştırma
+
+Proje kökünden mevcut sanal ortamın Python'u ile `measure_pilot.py`, `sample_articles.py` ve `audit_sample.py` çalıştırılabilir. Çıktılar varsa araçlar üzerine yazmaz. Yeniden üretim için mevcut kayıtları koruyarak ayrı bir çalışma kopyası kullanın. `controlled_pilot.py` yalnızca yeni çıktı dizininde indirme yapar. Tokenizer SHA256 denetlenir. İlk madde ölçümü [ayrı kayıttadır](legislation_pilot_v1/measurements.json) ve genişletilmiş örnekle örtüşür.

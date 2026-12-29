@@ -1,0 +1,64 @@
+# Storage Forecast — measured ratios extrapolated to token targets
+
+## Method and limits
+
+The table is a linear extrapolation from the 3.885M–4.021M token pilot. The source contains 33,787 licensed-evidence-eligible documents from a single prepared release and is heavily weighted toward Tatoeba sentences. It is not a representative 150B corpus, and byte rates may change materially with long books, code, formulas, metadata, deduplication, compression block size and tokenizer. Decimal GB/TB are used in the tables. This forecast does not count model checkpoints, optimizer state, source downloads already held elsewhere, egress or a separate evaluation set unless noted.
+
+Observed rate intervals used:
+
+| Representation | Observed bytes/token | Basis |
+|---|---:|---|
+| Original concatenated UTF-8 text | 4.35–4.50 | Measured eligible text |
+| Compact UTF-8 JSONL with metadata | 9.71–10.05 | Measured serialization |
+| JSONL + Zstandard level 3 | 2.35–2.43 | Measured file size |
+| Parquet + Zstandard level 3 | 2.08–2.16 | Measured file size |
+| uint16 little-endian | exactly 2.00 | Fixed-width representation; IDs passed this pilot’s bounds check |
+| uint16 + Zstandard level 3 | 1.32–1.42 | Measured, data dependent |
+| uint32 little-endian | exactly 4.00 | Fixed-width representation |
+| Document index | 0.104 in this pilot | 12-byte start/count entry per document; document length mix may vary |
+
+## Primary storage estimates (one copy)
+
+| Tokens | Raw UTF-8 text | Compact JSONL | JSONL Zstd | Parquet Zstd | uint16 | uint16 Zstd | uint32 | Index at pilot rate |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1B | 4.35–4.50 GB | 9.71–10.05 GB | 2.35–2.43 GB | 2.08–2.16 GB | 2 GB | 1.32–1.42 GB | 4 GB | ~0.10 GB |
+| 10B | 43.5–45.0 GB | 97.1–100.5 GB | 23.5–24.3 GB | 20.8–21.6 GB | 20 GB | 13.2–14.2 GB | 40 GB | ~1.04 GB |
+| 30B | 130.5–135.0 GB | 291.3–301.5 GB | 70.5–72.9 GB | 62.4–64.8 GB | 60 GB | 39.6–42.6 GB | 120 GB | ~3.13 GB |
+| 50B | 217.5–225.0 GB | 485.5–502.5 GB | 117.5–121.5 GB | 104.0–108.0 GB | 100 GB | 66.0–71.0 GB | 200 GB | ~5.22 GB |
+| 100B | 435–450 GB | 971–1,005 GB | 235–243 GB | 208–216 GB | 200 GB | 132–142 GB | 400 GB | ~10.44 GB |
+| 150B | 652.5–675 GB | 1,456.5–1,507.5 GB | 352.5–364.5 GB | 312–324 GB | 300 GB | 198–213 GB | 600 GB | ~15.65 GB |
+
+Index estimate assumes the pilot’s average 12-byte document entry per token ratio. A 500M-token shard would need roughly 52 MB of index at this rate. Since document lengths and index representation vary, measure on a diverse corpus before fixing index capacity.
+
+## Source archive, replicas and temporary space
+
+- The complete source `train.jsonl` file is 42.13 MB and the eligible compact JSONL measured 39.04 MB. The source file includes 395 records rejected from this pilot and existing metadata. Scaling original structured records by token count implies about 1.6 TB at 150B; scaling the explicitly eligible compact JSONL implies about 1.46–1.51 TB. These are source-format extrapolations, not a count of all original downloads or archive formats.
+- A second complete canonical archive copy roughly doubles canonical archive capacity. A third copy on a different physical/provider failure domain roughly triples it. Replicated token shards also add their full sizes. Backup policy should be applied by criticality and rights, not assumed free.
+- Temporary processing space must include at minimum one input shard, decompressed/decoded buffers and an uncommitted output shard. For uint16 at 500M tokens, a raw shard is 1 GB; compressed file size measured here suggests 0.66–0.71 GB, but decompression still needs the raw size plus index and buffers. Reserve at least 2–3 GB per active shard writer as a starting estimate, then measure the real pipeline.
+- Keep evaluation corpus and backups separately accounted. Do not combine the held-out set into any training estimate.
+
+## Illustrative cloud storage-only arithmetic
+
+AWS public pricing has a first-50-TB example at `$0.023 per GB-month` (region and class dependent). At that illustrative rate, one 150B-token copy would be approximately:
+
+- uint16 raw (300 GB): **$6.90/month**
+- uint16 Zstd measured extrapolation (198–213 GB): **$4.55–$4.90/month**
+- Parquet Zstd measured extrapolation (312–324 GB): **$7.18–$7.45/month**
+- compact JSONL Zstd (353–365 GB): **$8.11–$8.40/month**
+- canonical compact uncompressed JSONL (1,457–1,508 GB): **$33.51–$34.68/month**
+
+These are storage-only illustrations, not quotes. Requests, transfer/egress, retrieval, replication, minimum retention, region, taxes and platform-specific fees can dominate. For example, repeated remote reads of several hundred GB per epoch can cost much more than keeping one copy. An external HDD/SSD has a one-time vendor/model/capacity price that was not checked, so no purchase amount is asserted.
+
+## Capacity scenarios
+
+- **A. External local archive + Kaggle:** one or more external disks hold originals/canonical data; local PC keeps code and metadata; Kaggle receives only versioned bounded partitions. Add a second independent backup. Transfer is a bottleneck and manual upload cost/time must be considered.
+- **B. Cloud object storage + Kaggle streaming:** cloud holds immutable shards and source archive; Kaggle fetches a bounded shard cache. Storage can be low relative to the corpus, but data transfer/egress, request cost, credentials and network throughput are unresolved. Do not assume Kaggle can directly stream arbitrary authenticated buckets until tested.
+- **C. Hybrid:** external disk keeps a durable source/archive copy, object storage holds selected active shards or offsite backup, and Kaggle attaches input versions or downloads bounded shards. This spreads failure risk and reduces a single platform dependency, but adds replication/egress and operational complexity.
+
+## Local Windows PC impact
+
+At 150B, even the optimistic measured compressed uint16 rate is around 198 GB, well beyond the approximately 60 GB free local SSD. Raw uint16 is 300 GB and text/parquet archival formats also exceed local free capacity. The local PC must not be the 150B corpus store. The actual Phase 6.3.2 persistent output is small; benchmark temporaries peaked at 312,134,277 bytes and were removed. The safety guard required at least 50 GiB free before the run.
+
+## Sources and caveat
+
+AWS states that S3 charges can include storage, requests, retrieval, transfer, management, replication and other components, with price varying by storage class and region: [Amazon S3 pricing](https://aws.amazon.com/s3/pricing/). Kaggle’s current public notebook documentation describes a bounded saved working directory and separate scratch space that is not saved: [Kaggle Notebooks documentation](https://www.kaggle.com/docs/notebooks). Recheck both provider pages and account-specific quotas before a real deployment.

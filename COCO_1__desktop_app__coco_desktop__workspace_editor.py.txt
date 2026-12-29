@@ -1,0 +1,267 @@
+"""User-operated local text editor and version history."""
+import difflib
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (QDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
+    QListWidget, QMessageBox, QPushButton, QSplitter, QTabWidget, QTextEdit, QVBoxLayout, QWidget)
+from .browsers import stamp
+
+MAX_TEXT_BYTES = 2 * 1024 * 1024
+
+
+def read_text(path):
+    path = Path(path)
+    if path.stat().st_size > MAX_TEXT_BYTES:
+        raise ValueError("Dosya 2 MB görüntüleme sınırını aşıyor.")
+    with path.open("r", encoding="utf-8", newline="") as stream:
+        return stream.read()
+
+
+def write_text(path, body):
+    with Path(path).open("w", encoding="utf-8", newline="") as stream:
+        stream.write(body)
+
+
+def difference(before, after, name):
+    return "".join(difflib.unified_diff(before.splitlines(keepends=True),
+        after.splitlines(keepends=True), fromfile=name + " · önce", tofile=name + " · sonra"))
+
+
+class TextHistory:
+    """Store text snapshots in the local application database."""
+    def __init__(self, repo):
+        self.repo = repo
+
+    def save(self, path, body, action):
+        path = Path(path)
+        if len(body.encode("utf-8")) > MAX_TEXT_BYTES:
+            raise ValueError("Metin 2 MB görüntüleme sınırını aşıyor.")
+        if path.exists():
+            self.repo.save_file_version(path, read_text(path), "Önceki sürüm")
+        write_text(path, body)
+        if read_text(path) != body:
+            raise ValueError("Yazılan içerik doğrulanamadı. Önceki sürümü geçmişten inceleyin.")
+        self.repo.save_file_version(path, body, action)
+
+    def restore(self, ident):
+        row = self.repo.file_version(ident)
+        if row is None:
+            raise ValueError("Sürüm bulunamadı.")
+        self.save(row["path"], row["body"], "Geri yükleme")
+
+
+def action_button(text, callback):
+    button = QPushButton(text)
+    button.clicked.connect(callback)
+    return button
+
+
+class WorkspaceEditor(QDialog):
+    def __init__(self, repo, parent=None):
+        super().__init__(parent)
+        self.repo = repo
+        self.history = TextHistory(repo)
+        self.path = None
+        self.original = ""
+        self.folder = None
+        self.entries = []
+        self.folders = list(repo.setting("project_folders", []))
+        self.setWindowTitle("Yerel çalışma alanları")
+        self.resize(1000, 680)
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel("Yerel çalışma alanları", objectName="title"))
+        layout.addWidget(QLabel("Metin düzenleme kullanıcı tarafından başlatılır. Sürümler yerel veritabanında saklanır.", objectName="muted"))
+        self.tabs = QTabWidget()
+        layout.addWidget(self.tabs, 1)
+        page = QWidget()
+        self.tabs.addTab(page, "Dosyalar")
+        content = QHBoxLayout(page)
+        split = QSplitter(Qt.Orientation.Horizontal)
+        content.addWidget(split)
+        left = QWidget()
+        side = QVBoxLayout(left)
+        side.addWidget(QLabel("Proje klasörleri", objectName="section"))
+        self.folder_list = QListWidget()
+        self.folder_list.currentRowChanged.connect(self.select_folder)
+        side.addWidget(self.folder_list, 1)
+        row = QHBoxLayout()
+        row.addWidget(action_button("Klasör ekle", self.add_folder))
+        row.addWidget(action_button("Kaldır", self.remove_folder))
+        side.addLayout(row)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Dosya adında ara")
+        self.search.textChanged.connect(self.refresh_files)
+        side.addWidget(self.search)
+        self.file_list = QListWidget()
+        self.file_list.itemDoubleClicked.connect(lambda _: self.open_item())
+        side.addWidget(self.file_list, 2)
+        side.addWidget(action_button("Seçileni aç", self.open_item))
+        split.addWidget(left)
+        right = QWidget()
+        edit = QVBoxLayout(right)
+        self.path_label = QLabel("Dosya seçilmedi", objectName="muted")
+        self.path_label.setWordWrap(True)
+        edit.addWidget(self.path_label)
+        self.editor = QTextEdit()
+        self.editor.setAcceptRichText(False)
+        edit.addWidget(self.editor, 1)
+        actions = QHBoxLayout()
+        actions.addWidget(action_button("Yeni metin", self.new_file))
+        actions.addWidget(action_button("Farkı göster", self.preview))
+        actions.addWidget(action_button("Kaydet", self.save))
+        edit.addLayout(actions)
+        split.addWidget(right)
+        split.setSizes([310, 650])
+        history_page = QWidget()
+        self.tabs.addTab(history_page, "Değişiklik geçmişi")
+        h = QVBoxLayout(history_page)
+        self.versions = QListWidget()
+        h.addWidget(self.versions)
+        h.addWidget(action_button("Seçili sürümü geri yükle", self.restore))
+        self.refresh_folders()
+        self.refresh_versions()
+
+    def refresh_folders(self):
+        self.folder_list.blockSignals(True)
+        self.folder_list.clear()
+        self.folder_list.addItems(self.folders)
+        self.folder_list.blockSignals(False)
+        if self.folders:
+            self.folder_list.setCurrentRow(0)
+            self.select_folder(0)
+        else:
+            self.folder = None
+            self.refresh_files()
+
+    def add_folder(self):
+        folder = QFileDialog.getExistingDirectory(self, "Proje klasörü seç")
+        if folder and folder not in self.folders:
+            self.folders.append(folder)
+            self.repo.set_setting("project_folders", self.folders)
+            self.refresh_folders()
+
+    def remove_folder(self):
+        index = self.folder_list.currentRow()
+        if 0 <= index < len(self.folders):
+            self.folders.pop(index)
+            self.repo.set_setting("project_folders", self.folders)
+            self.refresh_folders()
+
+    def select_folder(self, index):
+        self.folder = Path(self.folders[index]) if 0 <= index < len(self.folders) else None
+        self.refresh_files()
+
+    def refresh_files(self, *_):
+        self.file_list.clear()
+        self.entries = []
+        if not self.folder:
+            return
+        try:
+            query = self.search.text().casefold()
+            for path in sorted(self.folder.iterdir(), key=lambda p: p.name.casefold()):
+                if path.is_file() and query in path.name.casefold():
+                    self.entries.append(path)
+                    self.file_list.addItem(path.name)
+        except OSError:
+            self.path_label.setText("Klasör listelenemedi.")
+
+    def discard_ok(self):
+        if self.editor.toPlainText() == self.original:
+            return True
+        return QMessageBox.question(self, "Kaydedilmemiş değişiklikler",
+            "Kaydedilmemiş değişiklikleri bırakmak istiyor musunuz?") == QMessageBox.StandardButton.Yes
+
+    def open_item(self):
+        index = self.file_list.currentRow()
+        if not 0 <= index < len(self.entries) or not self.discard_ok():
+            return
+        path = self.entries[index]
+        try:
+            body = read_text(path)
+        except (OSError, UnicodeError, ValueError):
+            QMessageBox.warning(self, "Dosya açılamadı", "Dosya UTF-8 metni olarak okunamadı veya boyut sınırını aşıyor.")
+            return
+        self.path = path
+        self.editor.setPlainText(body)
+        self.original = self.editor.toPlainText()
+        self.path_label.setText(str(path))
+
+    def new_file(self):
+        if not self.discard_ok():
+            return
+        self.path = None
+        self.original = ""
+        self.editor.clear()
+        self.path_label.setText("Yeni metin · kaydederken dosya adı seçin")
+
+    def preview(self):
+        name = self.path.name if self.path else "Yeni metin"
+        diff = difference(self.original, self.editor.toPlainText(), name)
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Dosya farkları")
+        dialog.resize(740, 480)
+        layout = QVBoxLayout(dialog)
+        view = QTextEdit()
+        view.setReadOnly(True)
+        view.setPlainText(diff or "Değişiklik yok.")
+        layout.addWidget(view)
+        layout.addWidget(action_button("Kapat", dialog.accept))
+        dialog.exec()
+
+    def save(self):
+        path = self.path
+        if path is None:
+            selected, _ = QFileDialog.getSaveFileName(self, "Metin dosyasını kaydet",
+                str(self.folder / "yeni.txt") if self.folder else "yeni.txt", "Metin (*.txt *.md *.json);;Tüm dosyalar (*)")
+            if not selected:
+                return
+            path = Path(selected)
+        body = self.editor.toPlainText()
+        if QMessageBox.question(self, "Dosyayı kaydet",
+                str(path) + "\nİçerik kaydedilsin mi? Mevcut sürüm geçmişe eklenir.") != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            self.history.save(path, body, "Düzenleme" if path.exists() else "Oluşturma")
+        except (OSError, UnicodeError, ValueError):
+            QMessageBox.warning(self, "Kayıt başarısız", "Dosya kaydedilemedi veya doğrulanamadı. Geçmişi inceleyin.")
+            self.refresh_versions()
+            return
+        self.path, self.original = path, body
+        self.path_label.setText(str(path) + " · kaydedildi ve doğrulandı")
+        self.refresh_files()
+        self.refresh_versions()
+
+    def refresh_versions(self):
+        self.versions.clear()
+        rows = self.repo.file_versions()
+        self.version_ids = [r["id"] for r in rows]
+        for row in rows:
+            self.versions.addItem(stamp(row["created"]) + " · " + row["action"] + " · " + row["path"])
+
+    def restore(self):
+        index = self.versions.currentRow()
+        if not 0 <= index < len(self.version_ids):
+            return
+        row = self.repo.file_version(self.version_ids[index])
+        if not self.discard_ok():
+            return
+        if QMessageBox.question(self, "Sürümü geri yükle",
+                row["path"] + "\nSeçili sürüm yazılsın mı? Mevcut içerik geçmişe eklenir.") != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            self.history.restore(row["id"])
+        except (OSError, UnicodeError, ValueError):
+            QMessageBox.warning(self, "Geri yükleme başarısız", "İçerik geri yüklenemedi veya doğrulanamadı.")
+            self.refresh_versions()
+            return
+        if self.path == Path(row["path"]):
+            self.editor.setPlainText(row["body"])
+            self.original = self.editor.toPlainText()
+        self.refresh_versions()
+        self.refresh_files()
+        QMessageBox.information(self, "Geri yüklendi", "Seçili sürüm yazıldı ve doğrulandı.")
+
+    def reject(self):
+        if self.discard_ok():
+            super().reject()

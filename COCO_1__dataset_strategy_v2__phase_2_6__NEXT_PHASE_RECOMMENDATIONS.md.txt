@@ -1,0 +1,7 @@
+# Sonraki aşama
+
+1. Öncelikle 49 paragrafın kaynak ve kişisel veri incelemesini tamamlayın. İnsan onayı olmadan eğitim havuzuna taşımayın. Resmî mevzuat için sürüm ve yürürlük bilgisiyle daha geniş bir pilot tasarlayın. Hüküm dışı dipnotları ayırın.
+2. MaCoCu için yayıncıdan özgün metin hakları ve eğitim/yeniden dağıtım kapsamına ilişkin kanıt isteyin. Yalnızca belge bazında açık izin gösterilebilen URL'leri değerlendirin. Gizlilik ve kaynaklar arası tekrar denetimini ekleyin.
+3. Bianet yayıncısı ve çevirmenlerden haber, çeviri ve dış ajans içeriklerinin kapsamını doğrulayın. CC BY-SA yükümlülüklerinin planlanan dağıtım ve eğitim kullanımına etkisini hukuk uzmanıyla değerlendirin.
+4. Bu izinler sağlanamazsa ilgili kaynakları edinim listesinden çıkarın. Lisansı açıkça belirtilmiş resmî ve yayıncı tarafından yetkilendirilmiş koleksiyonlara öncelik verin.
+5. Her yeni partide ölçülen benzersiz token, dil, alan, red ve onay durumunu ayrı kaydedin. Onaylı arz görülmeden 150 milyar eğitim tokenının uygulanabilirliği hakkında karar vermeyin.

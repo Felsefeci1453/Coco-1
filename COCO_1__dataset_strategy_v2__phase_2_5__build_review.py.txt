@@ -1,0 +1,97 @@
+"""Önceki kayıtları salt okunur açarak insan inceleme paketini üretir."""
+import hashlib
+import json
+import re
+import shutil
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+BASE = ROOT.parent
+DATE = "2026-12-27"
+DETAILS = {
+    "tr_wikisource:151645": ("Diyet", "Ömer Seyfettin / Vikikaynak", "Vikikaynak aktarımı; belirli basılı nüsha ve modernleştirme zinciri doğrulanmadı.", "İlk baskı taramasıyla metni karşılaştırın; katkıcı geçmişini ve olası modernleştirmeyi inceleyin."),
+    "tr_wikisource:151670": ("İlk Namaz", "Ömer Seyfettin / Vikikaynak", "Eserin edisyonu ve editoryal müdahaleler bağımsız doğrulanmadı.", "Kaynak nüshayı bulun ve aktarım farklarını inceleyin."),
+    "tr_wikisource:169450": ("Yalnız Efe", "Ömer Seyfettin’e atfedilen / Vikikaynak", "Sayfada kaynak ve telif belirsizliği uyarısı var; yerel metinde tırnak işaretleri bulunuyor.", "Kaynak nüsha, alıntılar ve hak zinciri doğrulanmadan kullanmayın."),
+    "tr_wikipedia:37866179": ("Lineer cebir", "Türkçe Vikipedi katkıcıları", "Kaynakça ve matematiksel örnekler için dış kaynak eşleşmesi tam yapılmadı.", "Madde geçmişi, kaynakça ve aktarılan örnekleri karşılaştırın."),
+    "tr_wikipedia:34273226": ("Isı", "Türkçe Vikipedi katkıcıları", "Isı ve sıcaklık açıklamalarının dış kaynaktan aktarım kapsamı belirsiz.", "Kaynak notlarını ve varsa birebir alıntıları inceleyin."),
+    "tr_wikipedia:38732541": ("Bilgisayar bilimi", "Türkçe Vikipedi katkıcıları", "Çıkarımda tırnak işaretleri var; alıntı ve dış kaynak kapsamı tamamlanmadı.", "Alıntıların kaynaklarını ve geçmişi kontrol edin."),
+    "en_wikipedia:1390592353": ("Baltic Sea", "İngilizce Vikipedi katkıcıları", "Önceki incelemede HTML alıntı öğesinin başlangıcı çıkarılan metinde bulunmadı; diğer alıntılar dışlanmış sayılmaz.", "Alıntı ve görsel altyazısı eşleşmelerini, revizyon geçmişini kontrol edin."),
+    "math1449": ("Matematik Eğitiminde İnsan–Yapay Zekâ Etkileşimi: Matematiksel Düşünme, Doğrulama ve Öğretmenin Değişen Rolü", "Ferit Gürbüz / Özgür Yayınları", "Bölüm örnekleri, tablolar ve kaynakça var. Başka yazarlara ait alıntıların hakları kitap lisansıyla doğrulanmaz.", "Bölüm yazarlığı, örneklerin kökeni ve görselleri tek tek kontrol edin."),
+    "turkish1295": ("Türkçe Öğretiminde Dijital Dönüşüm: Yapay Zekâ Destekli Uygulamalar", "Şengül Kılıç Avan ve İhsan Kalenderoğlu (editörler) / Özgür Yayınları", "Bölümlerde kaynakça, dış bağlantılar ve şekil açıklamaları var. Bölüm bazındaki haklar ayrıca belirsiz.", "Bölüm yazarları, şekil kaynakları ve alıntı izinlerini inceleyin."),
+    "ibad1810705": ("Bir Dijital Oyunla Matematik Kavram Öğretimi: Aritmetiğin Temel Teoremi", "Muhammed Tüncer ve Mustafa Gök / IBAD Sosyal Bilimler Dergisi", "Araştırma örnekleri ve kaynakça üçüncü taraf kapsamı bakımından incelenmeli.", "Oyun içeriği ve alıntıların lisans istisnalarını kontrol edin."),
+    "joebs1422252": ("Bağlantısallık Probleminin Cezalı Regresyon Yöntemleri İle Giderilmesi", "Emel Ciger ve Evrim Ersin Kangal / JOEBS", "Yöntem açıklamaları ve kaynakça mevcut; dışarıdan alınmış tablo ve alıntılar bütünüyle doğrulanmadı.", "Tablo ve veri kaynağı atıflarını kontrol edin."),
+    "jitsa1721729": ("Magnetic Levitation and Intelligent Transportation Systems: Superconductivity and Electrodynamics in Maglev Trains", "Muhammet Arucu / Akıllı Ulaşım Sistemleri ve Uygulamaları Dergisi", "Teknik açıklamalar ve kaynakça mevcut; şekil ve aktarımların hakları ayrıca kontrol edilmeli.", "Şekil kaynakları ve alıntıları yayıncı beyanıyla karşılaştırın."),
+}
+
+DOIS = {"math1449": "10.58830/ozgur.pub1449", "turkish1295": "10.58830/ozgur.pub1295",
+        "ibad1810705": "10.21733/ibad.1810705", "jitsa1721729": "10.51513/jitsa.1721729"}
+
+
+def records():
+    files = sorted((BASE / "phase_2_3/batches").glob("*/quarantine.jsonl"))
+    files += [BASE / "phase_2_4/results_v1/quarantine.jsonl",
+              BASE / "phase_2_4/batch_002/results.jsonl"]
+    seen = {}
+    for path in files:
+        with path.open(encoding="utf-8") as f:
+            for line in f:
+                if not line.strip():
+                    continue
+                d = json.loads(line)
+                key = d.get("doc_id", d.get("id"))
+                actual = hashlib.sha256(d["text"].encode()).hexdigest()
+                if actual != d["text_sha256"]:
+                    raise ValueError(f"Metin özeti uyuşmuyor: {key}")
+                variants = seen[key]["variants"] if key in seen else set()
+                variants.add(actual)
+                seen[key] = dict(d, record_path=path.relative_to(BASE).as_posix(), variants=variants)
+    return seen
+
+
+def main():
+    docs = records()
+    if set(docs) != set(DETAILS):
+        raise ValueError("İnceleme listesi ile kayıtlar farklı")
+    lines = ["# İnsan inceleme paketleri", "",
+             f"İnceleme tarihi {DATE}. Her kayıt karantinada kalır. Bu paketler hukuki onay değildir.",
+             "Önceki revizyon ve PDF beyanları yerel kayıtlarla birlikte değerlendirildi. Tam hak zinciri ve kişisel veri temizliği tamamlanmadı.",
+             "E-posta sayısı yalnızca düzenli ifade eşleşmesidir. Telefon, kişi adı ve dolaylı tanımlayıcıları dışlamaz.", ""]
+    for key, d in docs.items():
+        title, publisher, issue, action = DETAILS[key]
+        wiki = "wikipedia" in key or "wikisource" in key
+        url = d.get("source_url", d.get("url"))
+        license_text = "CC BY-SA 4.0, lisans kapsamındaki katkılar için" if wiki else "CC BY 4.0, PDF’deki eser beyanı kapsamında"
+        scope = ("Özgün edisyon ve katkıcı hakları ayrı." if "wikisource" in key else
+                 "İthal metin ve alıntılar ayrı haklara tabi olabilir." if wiki else
+                 "Eser beyanı tüm üçüncü taraf malzemesini ve kişisel hakları kapsadığını kanıtlamaz.")
+        privacy = len(re.findall(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", d["text"]))
+        lines += [f"## {title}", ""]
+        if key in DOIS:
+            doi = DOIS[key]
+            lines += [f"- Eser kaydı [DOI {doi}](https://doi.org/{doi})."]
+        lines += [f"- Kimlik {key} · Yayıncı/katkıcı {publisher}",
+                  f"- [Kaynak]({url}) · Yerel kayıt `{d['record_path']}`",
+                  f"- Metin SHA256 `{d['text_sha256']}` · Önceki ölçüm {d['tokens']} token · Farklı çıkarım özeti sayısı {len(d['variants'])}",
+                  f"- Lisans {license_text}. {scope}",
+                  f"- Üçüncü taraf ve belirsizlikler {issue}",
+                  f"- E-posta örüntüsü {privacy}. Ad, iletişim, hassas bilgi ve alıntılar için insan incelemesi gerekli.",
+                  "- ML kullanımı lisans verenin kapsadığı haklar için koşullu değerlendirilebilir. Belgenin tamamı için izin doğrulanmadı.",
+                  "- Yeniden dağıtımda atıf, lisans bağlantısı ve değişiklik bildirimi gerekir." +
+                  (" Paylaşılan uyarlamada aynı veya uyumlu lisans koşulu ayrıca değerlendirilir." if wiki else ""),
+                  f"- Sonraki adım {action}",
+                  "- İnsan kararı bekleniyor. Eğitim onayı yok.", ""]
+    lines += ["## Ortak kanıtlar", "",
+              "- [Wikimedia kullanım koşulları](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use#Licensing_of_Content)",
+              "- [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/legalcode) ve [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode.en)",
+              "- [CC ve yapay zekâ rehberi](https://creativecommons.org/using-cc-licensed-works-for-ai-training-2/)",
+              "- [TDK, Ömer Seyfettin](https://tdk.gov.tr/wp-content/uploads/2020/12/Feyzi-Ersoy-_-%C3%96MER-SEYFETT%C4%B0N-_-6-Kopya.pdf) ve [5846 sayılı Kanun](https://www.mevzuat.gov.tr/mevzuatmetin/1.3.5846.pdf?dil=tr-tr)",
+              "", "Türkiye’de özgün tek yazarlı eser için süre değerlendirmesi modern edisyonu, çeviriyi veya başka ülkeleri tek başına çözmez.", ""]
+    out = ROOT / "QUARANTINE_HUMAN_REVIEW_PACKETS.md"
+    if out.exists():
+        raise FileExistsError("Mevcut inceleme paketi korunuyor")
+    out.write_text("\n".join(lines), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

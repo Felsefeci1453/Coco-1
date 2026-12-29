@@ -1,0 +1,9 @@
+# COCO-1 Phase 6.3.3 — Shard Reader Design
+
+`ShardReader` accepts an explicit local input root and candidate-specific manifest list, so the same interface can later be pointed at a Kaggle input mount. It supports sequential chunked reads, bounded buffered reads, and read-only `mmap`. Manifest order is deterministic; callers must not pass manifests from multiple candidates or evaluation namespaces.
+
+Before yielding tokens, the reader validates the token and index files, checks the candidate fingerprint, split, lengths, checksums, vocabulary bounds and contiguous document offsets. A persisted cursor is a global token offset in the deterministic manifest order. `iter_from_cursor` resumes at that offset; cursor ownership should also store dataset and tokenizer fingerprints in a production checkpoint.
+
+The 4,096-token sequence builder reads per-document offsets. It emits chunks within each document and does not cross document boundaries by default; a short final chunk is retained. If the caller explicitly supplies an EOS ID, one EOS is appended to each document before chunking. The selected candidates' special token IDs and the intended EOS policy must be confirmed against the model configuration before training; this phase does not invent an EOS ID or claim a model special-token mapping.
+
+No evaluation manifest is accepted by the phase pipeline. Kaggle compatibility is interface preparation only: point the reader at an attached read-only dataset path and store checkpoints in a separately configured writable path. No Kaggle runtime was available or used.

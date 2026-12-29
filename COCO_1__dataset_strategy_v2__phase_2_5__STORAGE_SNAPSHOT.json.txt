@@ -1,0 +1,16 @@
+{
+  "measured_utc": "2026-12-27T20:08:14.010679+00:00",
+  "logical_directory_bytes": {
+    "phase_2_3": 2526518,
+    "phase_2_4": 10668759,
+    "phase_2_5": 73410
+  },
+  "logical_total_bytes": 13268687,
+  "configured_acquisition_limit_bytes": 80000000000,
+  "configured_remaining_bytes": 79986731313,
+  "physical_disk_total_bytes": 479009435648,
+  "physical_disk_free_bytes": 112869830656,
+  "physical_reserve_bytes": 10000000000,
+  "physical_free_after_reserve_bytes": 102869830656,
+  "scope": "Phase 2.3, 2.4, 2.5 logical file lengths at snapshot; snapshot file itself excluded; other project files excluded. Not allocated disk blocks."
+}

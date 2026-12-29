@@ -1,0 +1,32 @@
+{
+  "tokenizer_sha256": "ec3da135a6d34e558d2bca42fac6e0390545dcb0f3b30c9811a3e74db4a72f73",
+  "documents": [
+    {
+      "law": "4721",
+      "url": "https://www.mevzuat.gov.tr/MevzuatMetin/1.5.4721.htm",
+      "raw_sha256": "e12000cecba058a174c02cc7220f10a43e2dcc7f0da9f5a80de34fd129303bb8",
+      "excerpt_sha256": "c02e769175790c3117b10c0e9b422c3fb541d3b378d010df7502067d11388231",
+      "excerpt_bytes": 343,
+      "tokens": 74,
+      "words": 46,
+      "replacement_characters": 0,
+      "roundtrip": true,
+      "exact_duplicate": false,
+      "approval": "quarantine"
+    },
+    {
+      "law": "6102",
+      "url": "https://www.mevzuat.gov.tr/MevzuatMetin/1.5.6102.htm",
+      "raw_sha256": "2c96a4a0608b6dcb6a041a6fbb9f0c3a4be7578acb4b315aaa18481a0f8ed29c",
+      "excerpt_sha256": "0ac7b09f30cb00287649b096f7b024f41fa97b5842c07dfc01fe6d4c04086bf7",
+      "excerpt_bytes": 423,
+      "tokens": 94,
+      "words": 58,
+      "replacement_characters": 0,
+      "roundtrip": true,
+      "exact_duplicate": false,
+      "approval": "quarantine"
+    }
+  ],
+  "training_approved_tokens": 0
+}

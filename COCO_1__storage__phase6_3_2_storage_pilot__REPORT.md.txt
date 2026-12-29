@@ -1,0 +1,73 @@
+# COCO-1 Phase 6.3.2 — Storage Architecture and Pilot Report
+
+## Outcome
+
+The storage-format pilot ran locally on the existing Phase 6.1.3 `release_v6/train.jsonl`, and independently encoded the same accepted training documents with each frozen Phase 6.2 candidate. No held-out file was opened or used. No tokenizer was selected, no model was trained, and no data was uploaded.
+
+The requested 100M-token pilot was **not achieved**. The accepted corpus contains 33,787 documents and produced 3,884,918 to 4,020,974 tokens depending on candidate. The source release is only about 42.1 MB and has 17.47 MB of eligible UTF-8 text after the explicit license-evidence filter. Reaching 100M from this release would require reuse or artificial data, which would invalidate this pilot.
+
+## Actual pilot results
+
+| Frozen candidate | Vocab in stored metadata | Documents | Tokens | Parquet Zstd | JSONL Zstd | uint16 | uint16 Zstd | uint32 | Round-trip failures |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Hugging Face byte BPE | 32,000 | 33,787 | 3,884,918 | 8,373,303 B | 9,445,572 B | 7,769,836 B | 5,500,104 B | 15,539,672 B | 0 |
+| SentencePiece BPE | 32,000 | 33,787 | 4,009,529 | 8,373,303 B | 9,445,572 B | 8,019,058 B | 5,627,349 B | 16,038,116 B | 0 |
+| SentencePiece Unigram | 32,000 | 33,787 | 4,020,974 | 8,373,303 B | 9,445,572 B | 8,041,948 B | 5,308,965 B | 16,083,896 B | 0 |
+
+The text and metadata formats are equal across candidate rows because they serialize the same documents. Candidate-specific token counts and binary sizes differ. All observed maximum token IDs were below 32,000 and therefore fit in little-endian uint16. The results record exact observed maximum IDs, hashes, read timings and environment versions.
+
+The source file SHA256 is `d4b0c0852b35b910eefdc17fd7a4a004893ec8322c137e6e60445c637c49453e`. Frozen tokenizer artifact SHA256 values are recorded in `PILOT_RESULTS.json`; the source candidates were only read.
+
+Integrity checks also confirmed the Phase 6.2, Phase 6.3.1 and Phase 6.1.3 `release_v6` manifests: **21/21 files matched in each manifest**.
+
+## Inclusion, rejection, and composition
+
+The selected input is `tokenizer/phase6_1_3_targeted/release_v6/train.jsonl`, with `split == "train"` required. Records with a missing `license_url` were rejected and listed in `LOGS/rejections.csv`: **395 records**, all for `missing_license_url`. The source split also contains 23,589 Tatoeba documents; they are in the existing training split and were retained, not moved from evaluation. No held-out or Phase 6.3.1 evaluation data was used.
+
+The accepted documents include Turkish, English, French, German, Spanish and Russian. Primary domains include parallel translations, math/programming, conversation/instruction, educational, encyclopedia, technical/science, books and general articles. Document counts and token counts per candidate/language/domain are in `LOGS/document_composition.csv` and `LOGS/language_domain_token_counts.csv`. Tatoeba is still a large document-count component (23,589/33,787); this pilot is a storage-format test, not a balanced training mixture.
+
+Exact text duplicates and NFC plus line-ending-normalized duplicates are checked. Original text is preserved for serialization and tokenization. The rejected-record log is generated from the input on each run. No records are silently dropped.
+
+## Measured rates and forecasts
+
+Observed rates per token in this small pilot:
+
+- Concatenated original UTF-8 text: 4.35–4.50 bytes/token.
+- Compact eligible JSONL: 9.71–10.05 bytes/token.
+- JSONL plus Zstandard level 3: 2.35–2.43 bytes/token.
+- Parquet plus Zstandard level 3: 2.08–2.16 bytes/token.
+- Raw uint16 token IDs: exactly 2 bytes/token.
+- Raw uint32 token IDs: exactly 4 bytes/token.
+- uint16 plus Zstandard level 3: 1.32–1.42 bytes/token.
+- Document boundary index: 12 bytes/document; 0.104 bytes/token in this sample.
+
+These are measurements for this source mix and candidate implementation. The multi-billion-token numbers in `STORAGE_FORECAST.md` are **linear extrapolations**, not production corpus measurements. Language mix, document length, source metadata, tokenizer, compression blocks, vocabulary utilization and deduplication will change them. They are planning ranges only.
+
+## Safety and execution
+
+Before the pilot, C: had about 66.6 GB free. The script enforces a 50 GiB minimum before benchmarking. Its peak temporary artifact total was 312,134,277 bytes (~298 MiB); the temporary directory was removed after the run. Project results and scripts remain in this new phase directory. No previous phase output was modified. The pilot is far under the 10 GB write ceiling.
+
+The system `.venv` and PATH were not changed. PyArrow 27.0.0 and zstandard 0.26.0 were installed only under `%TEMP%\coco_storage_pilot_deps` for this run; the project venv already supplied NumPy and tokenizer packages. The temporary dependency folder is not a project deliverable.
+
+## What was not verified
+
+- No Kaggle account/session was available, so the project’s actual account quota, persistent dataset limits, access permissions and throughput were not inspected. Kaggle’s public notebook documentation currently describes 20 GB saved working output and separate nonpersistent scratch; those values should be rechecked in the owner’s account before any deployment.
+- No cloud bucket or external drive was provisioned, priced for a specific region, or tested. No purchase or external data transfer occurred.
+- The pilot does not demonstrate 100M-token ingestion, distributed training throughput, restart during a 500M-token shard, or model training.
+- No final tokenizer or training mixture decision is made.
+
+## Recommendation
+
+Keep a tokenizer-independent, immutable source archive with licensing and provenance as the source of truth. Use metadata-rich Parquet/Zstandard for indexed analysis and compact JSONL/Zstandard as an interoperable exchange format. Once the tokenizer is approved, write training shards as little-endian uint16 token IDs with a document-boundary index and per-shard SHA256 manifest; retain Zstandard-compressed shard copies for transfer/archive if measured decode throughput is adequate. Keep train and evaluation shards in separate namespaces and dataset versions.
+
+Do not upload the full corpus to Kaggle as a single notebook output. Publish or attach verified, immutable input partitions and process a bounded shard at a time; checkpoint only manifests, completed shard hashes and training checkpoints to persistent storage. Treat notebook scratch as disposable. The next phase should validate the sharded reader/resume protocol on a larger, source-diverse, license-audited corpus, without choosing a tokenizer based on storage results.
+
+## Test status
+
+- **Passed:** all 3 frozen candidate loads; same accepted document set; ID bounds for uint16; uint16 write/read equality; uint16 compressed/decompressed byte equality; Parquet row count; text round trip for all accepted documents and all 3 candidates (0 failures); mmap first/last token access; output result generation; temporary cleanup; disk floor check.
+- **Existing tokenizer suite:** `13 passed`, `0 failed`, with 2 dependency deprecation warnings.
+- **Failed:** none in the final run. Two implementation errors were corrected during development (Hugging Face decode API argument and Zstandard frame streaming verification); final run completed successfully.
+- **Skipped:** Kaggle session/quota verification, cloud/external storage tests, 100M scale ingestion, model training, and crash/resume at production shard scale.
+- **Not executed:** any tokenizer retraining or final selection.
+
+See `PILOT_RESULTS.json`, `PILOT_RESULTS.csv`, `FORMAT_COMPARISON.md`, `STORAGE_ARCHITECTURE.md`, and `STORAGE_FORECAST.md` for detail.

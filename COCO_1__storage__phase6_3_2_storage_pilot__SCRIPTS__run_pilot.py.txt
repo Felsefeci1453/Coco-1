@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+"""Reproducible, training-split-only storage pilot for COCO-1 Phase 6.3.2."""
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import mmap
+import os
+import platform
+import random
+import struct
+import sys
+import tempfile
+import time
+import unicodedata
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+OUT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "tokenizer/phase6_1_3_targeted/release_v6/train.jsonl"
+CANDIDATES = ROOT / "tokenizer/phase6_2_realdata_benchmark/CANDIDATES"
+DEPS = Path(os.environ.get("COCO_STORAGE_DEPS", tempfile.gettempdir())) / "coco_storage_pilot_deps"
+if DEPS.exists():
+    sys.path.insert(0, str(DEPS))
+
+MAX_WRITE = 10 * 1024**3
+MIN_FREE = 50 * 1024**3
+SEED = 6322026
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def compact_json(obj: object) -> bytes:
+    return (json.dumps(obj, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n").encode("utf-8", "strict")
+
+
+def load_documents():
+    docs, rejects = [], []
+    seen_exact, seen_norm = {}, {}
+    fields = ("doc_id", "text", "language", "domain", "primary_domain", "additional_domains", "source", "source_url", "license", "license_url", "license_evidence", "author", "attribution", "work_id", "split")
+    with SOURCE.open("rb") as f:
+        for line_no, raw in enumerate(f, 1):
+            try:
+                row = json.loads(raw.decode("utf-8", "strict"))
+            except Exception as e:
+                rejects.append({"line": line_no, "doc_id": "", "reason": "invalid_utf8_or_json:" + type(e).__name__})
+                continue
+            doc_id = str(row.get("doc_id", ""))
+            if row.get("split") != "train":
+                rejects.append({"line": line_no, "doc_id": doc_id, "reason": "not_training_split"})
+                continue
+            if not isinstance(row.get("text"), str) or not row["text"].strip():
+                rejects.append({"line": line_no, "doc_id": doc_id, "reason": "empty_or_nontext"})
+                continue
+            if "\ufffd" in row["text"]:
+                rejects.append({"line": line_no, "doc_id": doc_id, "reason": "replacement_character_possible_corruption"})
+                continue
+            if not row.get("license_url"):
+                rejects.append({"line": line_no, "doc_id": doc_id, "reason": "missing_license_url"})
+                continue
+            missing = [k for k in ("doc_id", "language", "domain", "source", "license", "source_url") if not row.get(k)]
+            if missing:
+                rejects.append({"line": line_no, "doc_id": doc_id, "reason": "missing_metadata:" + ",".join(missing)})
+                continue
+            text = row["text"]
+            exact = hashlib.sha256(text.encode("utf-8")).hexdigest()
+            normalized_text = unicodedata.normalize("NFC", text.replace("\r\n", "\n").replace("\r", "\n"))
+            normalized = hashlib.sha256(normalized_text.encode("utf-8")).hexdigest()
+            if exact in seen_exact:
+                rejects.append({"line": line_no, "doc_id": doc_id, "reason": "exact_duplicate_of:" + seen_exact[exact]})
+                continue
+            if normalized in seen_norm:
+                rejects.append({"line": line_no, "doc_id": doc_id, "reason": "normalized_duplicate_of:" + seen_norm[normalized]})
+                continue
+            seen_exact[exact] = doc_id
+            seen_norm[normalized] = doc_id
+            item = {k: row.get(k) for k in fields if k in row}
+            item["text_sha256"] = exact
+            item["text_bytes"] = len(text.encode("utf-8"))
+            docs.append(item)
+    return docs, rejects
+
+
+def make_tokenizer(name: str):
+    p = CANDIDATES / name
+    if name == "hf_byte_bpe":
+        from tokenizers import Tokenizer
+        tok = Tokenizer.from_file(str(p / "tokenizer.json"))
+        return lambda s: tok.encode(s, add_special_tokens=False).ids, lambda ids: tok.decode(ids, skip_special_tokens=False), int(json.loads((p / "training.json").read_text(encoding="utf-8"))["actual_vocab"])
+    import sentencepiece as spm
+    tok = spm.SentencePieceProcessor(model_file=str(p / "tokenizer.model"))
+    return lambda s: tok.encode(s, out_type=int, add_bos=False, add_eos=False), lambda ids: tok.decode(ids), int(json.loads((p / "training.json").read_text(encoding="utf-8"))["actual_vocab"])
+
+
+def median_seconds(fn, repeats=3):
+    samples = []
+    for _ in range(repeats):
+        start = time.perf_counter()
+        fn()
+        samples.append(time.perf_counter() - start)
+    return sorted(samples)[len(samples) // 2]
+
+
+def main():
+    try:
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+        import zstandard as zstd
+        import numpy as np
+    except ImportError as e:
+        raise SystemExit(f"Required pilot dependencies unavailable: {e}. Set COCO_STORAGE_DEPS to the temporary dependency directory.")
+    import shutil
+    free = shutil.disk_usage(OUT.drive or str(OUT.anchor)).free
+    if free < MIN_FREE:
+        raise SystemExit(f"Free-space guard failed: {free} bytes available; minimum is {MIN_FREE}.")
+    source_hash = sha256(SOURCE)
+    docs, rejects = load_documents()
+    if not docs:
+        raise SystemExit("No eligible training documents remained after explicit license and integrity checks.")
+    rng = random.Random(SEED)
+    # Stable seeded permutation is used for sample identity and future shard planning; no held-out input is read.
+    order = list(range(len(docs)))
+    rng.shuffle(order)
+    sample = [docs[i] for i in order]
+    OUT.joinpath("PILOT_INPUT_MANIFEST.jsonl").write_bytes(b"".join(compact_json({k: d.get(k) for k in ("doc_id", "text_sha256", "language", "primary_domain", "source", "license", "license_url", "split")}) for d in sample))
+    with (OUT / "LOGS/rejections.csv").open("w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=("line", "doc_id", "reason")); w.writeheader(); w.writerows(rejects)
+
+    raw_selected_text_bytes = sum(d["text_bytes"] for d in docs)
+    compact_jsonl_bytes = sum(len(compact_json(d)) for d in docs)
+    texts_bytes = b"".join(d["text"].encode("utf-8") for d in docs)
+    lang_docs, domain_docs, source_docs = Counter(), Counter(), Counter()
+    for d in docs:
+        lang_docs[d.get("language", "unknown")] += 1
+        domain_docs[d.get("primary_domain", d.get("domain", "unknown"))] += 1
+        source_docs[d.get("source", "unknown")] += 1
+    composition = {"languages_documents": dict(lang_docs), "primary_domains_documents": dict(domain_docs), "sources_documents": dict(source_docs)}
+
+    results = []
+    breakdown_rows = []
+    temp_peak = 0
+    with tempfile.TemporaryDirectory(prefix="phase6_3_2_", dir=str(OUT)) as temp_name:
+        temp = Path(temp_name)
+        for name in ("hf_byte_bpe", "sentencepiece_bpe", "sentencepiece_unigram"):
+            encode, decode, vocab = make_tokenizer(name)
+            token_lists = []
+            enc_start = time.perf_counter()
+            for d in docs:
+                token_lists.append(encode(d["text"]))
+            encode_seconds = time.perf_counter() - enc_start
+            token_count = sum(map(len, token_lists))
+            language_tokens, domain_tokens = Counter(), Counter()
+            for d, ids in zip(docs, token_lists):
+                language_tokens[d.get("language", "unknown")] += len(ids)
+                domain_tokens[d.get("primary_domain", d.get("domain", "unknown"))] += len(ids)
+            for dimension, values in (("language", language_tokens), ("primary_domain", domain_tokens)):
+                for key, count in sorted(values.items()):
+                    breakdown_rows.append({"candidate": name, "dimension": dimension, "value": key, "documents": lang_docs.get(key, 0) if dimension == "language" else domain_docs.get(key, 0), "tokens": count})
+            max_id = max((max(ids) for ids in token_lists if ids), default=0)
+            roundtrip_failures = 0
+            decode_start = time.perf_counter()
+            for d, ids in zip(docs, token_lists):
+                if decode(ids) != d["text"]:
+                    roundtrip_failures += 1
+            decode_seconds = time.perf_counter() - decode_start
+            if max_id >= 65536:
+                u16_bytes = None
+                raise RuntimeError(f"{name}: token id {max_id} does not fit uint16; refusing uint16 encoding")
+            flat = [x for ids in token_lists for x in ids]
+            arr16 = np.asarray(flat, dtype="<u2")
+            arr32 = np.asarray(flat, dtype="<u4")
+            u16 = temp / f"{name}.u16le"
+            u32 = temp / f"{name}.u32le"
+            idx = temp / f"{name}.index.u64u32le"
+            offset = 0
+            with idx.open("wb") as f:
+                for ids in token_lists:
+                    f.write(struct.pack("<QI", offset, len(ids)))
+                    offset += len(ids)
+            arr16.tofile(u16); arr32.tofile(u32)
+            compressed = temp / f"{name}.u16le.zst"
+            compressor = zstd.ZstdCompressor(level=3, write_checksum=True, write_content_size=True)
+            with u16.open("rb") as src, compressed.open("wb") as dst:
+                compressor.copy_stream(src, dst)
+            jsonl = temp / f"{name}.jsonl"
+            serialization_start = time.perf_counter()
+            with jsonl.open("wb") as f:
+                for d in docs:
+                    out = {k: d.get(k) for k in d if k not in ("text_bytes", "text_sha256")}
+                    out["input_text_sha256"] = d["text_sha256"]
+                    f.write(compact_json(out))
+            serialization_seconds = time.perf_counter() - serialization_start
+            jsonl_zst = temp / f"{name}.jsonl.zst"
+            with jsonl.open("rb") as src, jsonl_zst.open("wb") as dst:
+                compressor.copy_stream(src, dst)
+            parquet = temp / f"{name}.parquet"
+            table = pa.Table.from_pylist([{k: d.get(k) for k in d if k not in ("text_bytes", "text_sha256")} for d in docs])
+            pq.write_table(table, parquet, compression="zstd", compression_level=3, row_group_size=1000, use_dictionary=True)
+            concat = temp / f"{name}.text"
+            concat.write_bytes(texts_bytes)
+            # Verify little-endian round trip and compressed checksum by reading the exact bytes.
+            if np.fromfile(u16, dtype="<u2").tolist() != flat:
+                raise RuntimeError(f"{name}: uint16 binary verification failed")
+            with compressed.open("rb") as f:
+                with zstd.ZstdDecompressor().stream_reader(f) as reader:
+                    decoded = reader.read()
+            if decoded != u16.read_bytes():
+                raise RuntimeError(f"{name}: compressed token file verification failed")
+            parquet_read_s = median_seconds(lambda: pq.read_table(parquet, columns=["text"]).num_rows)
+            json_read_s = median_seconds(lambda: sum(1 for _ in jsonl.open("rb")))
+            text_read_s = median_seconds(lambda: len(concat.read_bytes()))
+            binary_read_s = median_seconds(lambda: np.fromfile(u16, dtype="<u2").size)
+            with u16.open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+                # Touch one token at each end to verify mmap-backed random access.
+                first = struct.unpack_from("<H", mm, 0)[0]
+                last = struct.unpack_from("<H", mm, len(mm) - 2)[0]
+                if first != flat[0] or last != flat[-1]:
+                    raise RuntimeError(f"{name}: mmap random access verification failed")
+            duration = max(encode_seconds, 1e-9)
+            row = {
+                "candidate": name, "candidate_sha256": sha256(CANDIDATES / name / ("tokenizer.json" if name == "hf_byte_bpe" else "tokenizer.model")),
+                "actual_vocab": vocab, "documents": len(docs), "tokens": token_count, "max_token_id": max_id,
+                "tokens_by_language": dict(language_tokens), "tokens_by_primary_domain": dict(domain_tokens),
+                "uint16_safe": max_id < 65536, "utf8_text_bytes": raw_selected_text_bytes,
+                "source_train_file_bytes": SOURCE.stat().st_size, "jsonl_bytes": jsonl.stat().st_size,
+                "jsonl_zstd_bytes": jsonl_zst.stat().st_size, "parquet_zstd_bytes": parquet.stat().st_size,
+                "concat_text_bytes": concat.stat().st_size, "token_u16_bytes": u16.stat().st_size,
+                "token_u32_bytes": u32.stat().st_size, "token_u16_zstd_bytes": compressed.stat().st_size,
+                "token_index_bytes": idx.stat().st_size, "jsonl_serialization_seconds": serialization_seconds,
+                "tokenization_seconds": encode_seconds, "tokens_per_second": token_count / duration,
+                "decoding_seconds": decode_seconds, "read_jsonl_seconds_median3": json_read_s,
+                "read_parquet_seconds_median3": parquet_read_s, "read_concat_text_seconds_median3": text_read_s,
+                "read_u16_seconds_median3": binary_read_s, "roundtrip_failures": roundtrip_failures,
+                "roundtrip_correct": roundtrip_failures == 0, "normalization": "source text unchanged; NFC only used as duplicate key",
+                "zstd_level": 3, "parquet_rows": pq.read_metadata(parquet).num_rows,
+                "text_compression_ratio_jsonl_zstd": round(jsonl.stat().st_size / max(jsonl_zst.stat().st_size, 1), 4),
+                "u16_compression_ratio": round(u16.stat().st_size / max(compressed.stat().st_size, 1), 4)
+            }
+            results.append(row)
+            temp_peak = max(temp_peak, sum(p.stat().st_size for p in temp.iterdir() if p.is_file()))
+
+    (OUT / "PILOT_RESULTS.json").write_text(json.dumps({"phase": "6.3.2", "source": str(SOURCE.relative_to(ROOT)), "source_sha256": source_hash, "eligible_documents": len(docs), "rejected_documents": len(rejects), "eligible_utf8_text_bytes": raw_selected_text_bytes, "seed": SEED, "environment": {"python": sys.version, "platform": platform.platform(), "pyarrow": pa.__version__, "zstandard": zstd.__version__, "numpy": np.__version__}, "composition": composition, "results": results, "temporary_peak_bytes_observed": temp_peak, "temporary_files_removed": True}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    with (OUT / "PILOT_RESULTS.csv").open("w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=list(results[0])); w.writeheader(); w.writerows(results)
+    with (OUT / "LOGS/document_composition.csv").open("w", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f); w.writerow(["dimension", "value", "documents"])
+        for dim, values in (("language", lang_docs), ("primary_domain", domain_docs), ("source", source_docs)):
+            for key, count in sorted(values.items()): w.writerow([dim, key, count])
+    with (OUT / "LOGS/language_domain_token_counts.csv").open("w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=("candidate", "dimension", "value", "documents", "tokens")); w.writeheader(); w.writerows(breakdown_rows)
+    print(json.dumps({"eligible_documents": len(docs), "rejections": len(rejects), "tokens": {r["candidate"]: r["tokens"] for r in results}, "temp_peak_bytes": temp_peak, "free_after_bytes": shutil.disk_usage(OUT.anchor).free}, indent=2))
+
+
+if __name__ == "__main__":
+    main()

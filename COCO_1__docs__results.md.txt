@@ -1,0 +1,57 @@
+# Engineering results
+
+## Scope
+
+The experiments ran on Windows with Python 3.12, CPU tokenizers and pinned library versions. The demo has 6,000 synthetic training documents and 22 authored test documents. The stress corpus adds 18,000 documents of artificial nonce words. Both use NFC preparation, identical training inputs per candidate and the same held-out examples. These are engineering checks. They cannot establish production language quality or a reliable vocabulary-size ranking.
+
+No model training, SFT or DPO was started. No external corpus was downloaded. No tokenizer has been finalized.
+
+## Candidate results
+
+The stress run produced the following results. Tokens per word uses whitespace-delimited spans and is a weak proxy for code and non-space-delimited scripts. Lower is more compact on this particular test set.
+
+| Algorithm | Target | Actual | All tokens/word | Turkish tokens/word | Native round-trip failures |
+|---|---:|---:|---:|---:|---:|
+| SP BPE | 32,000 | 32,000 | 5.657 | 4.371 | 0 |
+| SP BPE | 48,000 | 48,000 | 5.657 | 4.371 | 0 |
+| SP BPE | 64,000 | 64,000 | 5.657 | 4.371 | 0 |
+| SP Unigram | 32,000 | 28,770 | 6.242 | 4.952 | 0 |
+| SP Unigram | 48,000 | 48,000 | 5.775 | 4.452 | 0 |
+| SP Unigram | 64,000 | 49,757 | 5.770 | 4.435 | 0 |
+| HF byte BPE | 32,000 | 32,000 | 5.596 | 4.226 | 0 |
+| HF byte BPE | 48,000 | 48,000 | 5.596 | 4.226 | 0 |
+| HF byte BPE | 64,000 | 64,000 | 5.596 | 4.226 | 0 |
+
+The smaller demo produced 9,663 SP BPE, 2,072 SP Unigram and 7,239 HF BPE entries at every target. Its all/Turkish tokens per word were 5.360/3.968, 6.579/5.161 and 5.882/4.516 respectively. All native round trips passed. The size targets therefore cannot be compared on that corpus.
+
+Detailed measurements, including language and domain groups, speed, sampled process RSS, model size, fallback and utilization, are in [the stress CSV](../tokenizer/benchmarks/stress_run/comparison_extended/comparison.csv) and [the demo CSV](../tokenizer/benchmarks/demo_run/comparison_extended/comparison.csv). Per-candidate JSON, CSV and Markdown reports live under each run's `benchmarks` directory. Timings are single-pass and noisy on 22 short documents. SP byte fallback was approximately 38–42% of tokens in the stress run. HF byte-level BPE represents all input through a byte alphabet, so its SP fallback count is zero by definition.
+
+## Compatibility
+
+All 18 candidate exports were written and reloaded locally. Reserved IDs 0–10 matched in each. Native and HF decoding preserved all 22 held-out texts in both runs. The [stress audit](../tokenizer/manifests/stress_compatibility.json) and [demo audit](../tokenizer/manifests/demo_compatibility.json) record exact ID comparisons.
+
+On the stress set, all HF BPE and SP BPE exports matched native IDs for all 22 documents. SP Unigram 32k matched all 22. SP Unigram 48k and 64k each differed on the date/number example `demo-test-18`. The 48k case segmented the final zeros as `00, 0` versus `0, 00`, with identical piece scores. The smaller demo's three Unigram exports each differed on one document. Equal decoded text does not establish ID parity.
+
+Raw spellings of the four base tokens also differ between native SP and HF fast. SP treats their spellings as ordinary input, while the HF wrapper registers them as added tokens. SP control IDs decode to empty strings by default. Conversation symbols are user-defined SP pieces and encode atomically. Use explicit reserved IDs and the provided literal-preserving decoder for trusted structural boundaries. HF decoding must use `skip_special_tokens=False` to retain markers. The probe reports record these differences.
+
+GGUF conversion and llama.cpp runtime parity were **not tested**. No model architecture, configuration or weights were provided. A successful HF export is insufficient evidence of GGUF compatibility.
+
+## Tests
+
+The final pytest run passed 13 tests, failed 0 and skipped 0. Tests cover normalization, Turkish text, whitespace, code-like indentation, mathematics, emoji, rare Unicode, empty and long input, special IDs, save/load parity, rejection handling, sampling, near duplicates and repeated training, including HF BPE in separate processes. Two SWIG deprecation warnings were reported. GGUF conversion and production-scale corpus tests were not executed. The test report is in `tokenizer/manifests/pytest.xml`.
+
+## Provisional recommendation
+
+Keep SP BPE and HF byte BPE on the shortlist. SP BPE has a canonical SentencePiece artifact and matched the tested held-out IDs after export. HF BPE had the best stress-set Turkish compactness and matched its own export, while SP BPE won on the smaller demo. The synthetic ranking is unstable. Unigram needs additional parity work before relying on its fast export.
+
+Start a real-corpus comparison at 32k, 48k and 64k. Larger vocabularies showed no benefit on the stress test, which supports using 32k as a cost-conscious baseline only. At an illustrative width of 2,048, tied embedding parameters are 65.536M, 98.304M and 131.072M respectively. Untied input/output matrices approximately double those counts. Model width and tying remain undecided.
+
+NFC is a provisional natural-text default. Identity is preferable where exact code-point preservation is required, including sensitive code literals and URLs. NFKC changes compatibility characters such as fractions and superscripts. The normalization probe report shows concrete changes. Retain original source text and compare task-specific effects before choosing a single production policy.
+
+Use byte fallback for SP and a full byte alphabet for HF BPE. Reserve the requested IDs and insert structural markers explicitly. Keep raw untrusted text separate from application-defined structure.
+
+The next step is to obtain a licensed, representative Turkish-heavy corpus with independent multilingual and technical holdouts. Measure the full grid again, test a concrete model's llama.cpp conversion and runtime token IDs, then request human approval.
+
+## Limitations
+
+The synthetic corpus is repetitive and the stress corpus is deliberately artificial. There are only 22 test documents, with limited coverage per language and domain. Vocabulary utilization is consequently low. The pipeline's SimHash index is disk-backed but its Python implementation can be expensive at large scale. Near-duplicate detection is heuristic and input-order dependent. Training reads newline-separated lines and rejects oversized lines. SentencePiece reserves U+2581, which preparation rejects explicitly. Source and license labels are supplied by the operator and are not independently verified. Reproducibility was checked on the tested environment, and cross-platform bitwise identity remains unverified.

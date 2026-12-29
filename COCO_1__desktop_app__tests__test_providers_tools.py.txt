@@ -1,0 +1,153 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtWidgets import QApplication
+from coco_desktop.models import BaseModelProvider, LocalModelProvider, ProviderRegistry, MockModelProvider
+from coco_desktop.mock_tools import MockToolRegistry
+from coco_desktop.workflow import Repository, MODES
+from coco_desktop.queue import TaskQueue, COMPLETED, CANCELLED, FAILED, APPROVAL
+from coco_desktop.window import MainWindow
+from coco_desktop.tool_center import ModelDialog
+
+
+class ProviderToolTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.path = Path(self.temp.name) / "test.sqlite"
+        self.repo = Repository(self.path)
+        self.queue = TaskQueue(self.repo)
+
+    def tearDown(self):
+        self.repo.close()
+        self.temp.cleanup()
+
+    def drain(self):
+        for _ in range(100):
+            if not self.queue.needs_tick:
+                return
+            self.queue.tick()
+        self.fail("Kuyruk tamamlanmadı")
+
+    def test_registration_and_simulated_results(self):
+        tools = self.queue.tools
+        self.assertEqual(set(tools.tools), {"simulate_step", "preview_text", "count_words"})
+        self.assertTrue(all(t.simulated for t in tools.tools.values()))
+        self.assertIn("3 sözcük", tools.call("count_words", "say", "bir iki üç")["result"])
+        self.assertIn("merhaba", tools.call("preview_text", "önizle", "merhaba")["result"])
+
+    def test_availability_persists(self):
+        self.queue.tools.configure("count_words", False)
+        reopened = MockToolRegistry(self.repo)
+        self.assertFalse(reopened.enabled("count_words"))
+        with self.assertRaises(ValueError):
+            reopened.call("count_words", "say", "örnek")
+        with self.assertRaises(ValueError):
+            reopened.configure("missing", True)
+
+    def test_provider_switch_and_snapshot(self):
+        first = self.queue.start("uzun örnek", MODES[0], False)
+        self.queue.select_provider("mock_compact")
+        second = self.queue.start("başka örnek", MODES[0], False)
+        self.drain()
+        self.assertEqual(self.queue.get(first)["provider_id"], "mock")
+        self.assertIn("Simulated response", self.queue.get(first)["summary"])
+        self.assertIn("Kısa simülasyon", self.queue.get(second)["summary"])
+        self.assertEqual(ProviderRegistry(self.repo).current().provider_id, "mock_compact")
+        with self.assertRaises(ValueError):
+            self.queue.select_provider("unknown")
+
+    def test_registered_provider_configuration_and_status(self):
+        class ExampleProvider(MockModelProvider):
+            provider_id = "example"
+            name = "Örnek sağlayıcı"
+
+        registry = ProviderRegistry(self.repo, [ExampleProvider()])
+        registry.configure("example", {"label": "Türkçe"})
+        registry.select("example")
+        reopened = ProviderRegistry(self.repo, [ExampleProvider()])
+        self.assertEqual(reopened.current().provider_id, "example")
+        self.assertEqual(reopened.configuration("example"), {"label": "Türkçe"})
+        dialog = ModelDialog(reopened)
+        self.assertIn("simülasyon", dialog.status.text())
+        dialog.close()
+
+    def test_local_contract_is_abstract(self):
+        with self.assertRaises(TypeError):
+            BaseModelProvider()
+        with self.assertRaises(TypeError):
+            LocalModelProvider()
+
+    def test_thinking_plan_and_tool_progress(self):
+        ident = self.queue.start("bir iki", MODES[0], True)
+        self.drain()
+        task = self.queue.get(ident)
+        self.assertEqual(task["status"], COMPLETED)
+        self.assertEqual(task["index"], 3)
+        self.assertEqual([c["tool"] for c in task["tool_calls"]],
+                         ["simulate_step", "preview_text", "count_words"])
+        self.assertEqual(len(task["completed_steps"]), 3)
+        self.assertTrue(task["summary"])
+
+    def test_tool_queue_sequential_pause_and_cancel(self):
+        first = self.queue.start_tool("count_words", "bir iki", MODES[0])
+        second = self.queue.start_tool("preview_text", "örnek", MODES[0])
+        self.queue.tick()
+        self.queue.tick()
+        self.queue.pause()
+        self.queue.tick()
+        self.assertEqual(self.queue.get(first)["index"], 0)
+        self.queue.resume()
+        self.queue.tick()
+        self.assertEqual(self.queue.get(first)["status"], COMPLETED)
+        self.queue.cancel(second)
+        self.drain()
+        self.assertEqual(self.queue.get(second)["status"], CANCELLED)
+        self.assertIn("2 sözcük", self.queue.get(first)["summary"])
+
+    def test_tool_approval_and_disabled_after_enqueue(self):
+        ident = self.queue.start_tool("count_words", "örnek", MODES[2])
+        self.drain()
+        self.assertEqual(self.queue.get(ident)["status"], APPROVAL)
+        self.assertEqual(self.queue.planned_tool(self.queue.get(ident)), "count_words")
+        self.queue.tools.configure("count_words", False)
+        self.queue.approve()
+        self.drain()
+        self.assertEqual(self.queue.get(ident)["status"], FAILED)
+
+    def test_restart_preserves_provider_and_history(self):
+        self.queue.select_provider("mock_compact")
+        ident = self.queue.start_tool("preview_text", "Türkçe örnek", MODES[0])
+        self.drain()
+        self.repo.close()
+        self.repo = Repository(self.path)
+        self.queue = TaskQueue(self.repo)
+        self.assertEqual(self.queue.provider.provider_id, "mock_compact")
+        self.assertEqual(self.queue.get(ident)["status"], COMPLETED)
+        self.assertTrue(self.repo.history_events(ident))
+
+    def test_turkish_center_and_model_dialog(self):
+        window = MainWindow(Path(self.temp.name) / "ui.sqlite")
+        try:
+            window.navigate(6)
+            self.assertEqual(window.tool_center.items.count(), 3)
+            window.tool_center.items.setCurrentRow(1)
+            self.assertTrue(window.tool_center.run.isEnabled())
+            dialog = ModelDialog(window.flow.models, window)
+            dialog.provider.setCurrentIndex(dialog.provider.findData("mock_compact"))
+            dialog.save()
+            window.flow.select_provider(dialog.provider.currentData())
+            window.enqueue_tool("count_words", "bir iki")
+            self.assertEqual(len(window.flow.queued()), 1)
+        finally:
+            window.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

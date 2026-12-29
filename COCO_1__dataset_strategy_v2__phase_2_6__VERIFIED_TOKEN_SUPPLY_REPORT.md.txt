@@ -1,0 +1,12 @@
+# Doğrulanmış token arzı
+
+| Kaynak | Yayıncı ölçeği | COCO ölçümü | Eğitim onayı |
+| --- | --- | ---: | ---: |
+| MaCoCu-tr 2.0 | 4.344.850.253 sözcük | Ölçülmedi | 0 |
+| Bianet v1 | OPUS İngilizce-Türkçe sürümünde 581.190 Türkçe token | Ölçülmedi | 0 |
+| 4721 | 25 başlangıç paragrafı | 687 | 0 |
+| 6102 | 24 başlangıç paragrafı | 1.441 | 0 |
+
+MaCoCu sayısı CLARIN sözcük sayımıdır. Bianet sayısı OPUS tokenizasyonudur. İkisi de COCO token sayısına çevrilmedi. Mevzuat sayıları yalnızca seçilen paragrafların ayrı ayrı kodlanıp toplanmasıyla elde edildi. Tam HTML veya bütün mevzuat için arz tahmini yapılmadı.
+
+2.128 aday tokenın tümü karantinadadır. İlk madde örnekleri bu sayıyla örtüştüğünden ayrıca eklenmedi. Doğrulanmış benzersiz eğitim arzı **0**. 150 milyar, eğitimde işlenen token hedefidir. Tekrar sayısı, karışım ve veri kalitesi bilinmeden gereken benzersiz veri miktarı veya hedefin uygulanabilirliği belirlenemez.

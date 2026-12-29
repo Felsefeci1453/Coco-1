@@ -1,0 +1,13 @@
+# Phase 2.6 — Sonuçlar
+
+27 Aralık 2026 UTC incelemesinde üç kaynak ailesi değerlendirildi. MaCoCu ve Bianet koşullu kaldı. Resmî mevzuat portalı genel olarak koşulludur. 5846 madde 31 dayanağıyla yalnızca 4721 ve 6102 sayılı kanunların resmî hüküm metinleri sınırlı pilot için kaynak düzeyinde uygun görüldü.
+
+İki HTML dosyası toplam 4.359.574 bayt olarak indirildi. İlk 25 numaralı maddenin başlangıç paragraflarından 49 paragraf ölçüldü, bir paragraf not/karakter/e-posta örüntüsü filtresinde dışarıda bırakıldı. Paragraf bazında toplam 2.128 COCO token ölçüldü. Bu sayı tam kanunların token sayısı değildir. Eğitim için onaylanan token sayısı **0**. Önceki 12 karantina belgesinin kararı değişmedi.
+
+Kaynak düzeyindeki APPROVED kararı yalnızca belirtilen resmî hükümler için pilot hak dayanağıdır. Ham HTML, üçüncü taraf içerik ve tek tek örneklerin eğitim onayı kapsam dışıdır. İnsan incelemesi gereklidir.
+
+- [Hak matrisi](MAJOR_SOURCE_RIGHTS_MATRIX.csv)
+- [MaCoCu](MACOCU_ASSESSMENT.md), [Bianet](BIANET_ASSESSMENT.md), [mevzuat](TURKISH_LEGISLATION_ASSESSMENT.md)
+- [Token arzı](VERIFIED_TOKEN_SUPPLY_REPORT.md), [pilot sonuçları](CONTROLLED_ACQUISITION_RESULTS.md), [sonraki adımlar](NEXT_PHASE_RECOMMENDATIONS.md)
+
+Model eğitimi veya GPU testi yapılmadı. B3, tokenizer ve önceki aşamalar değiştirilmedi.

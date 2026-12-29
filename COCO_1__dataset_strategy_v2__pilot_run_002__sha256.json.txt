@@ -1,0 +1,22 @@
+{
+  "documents.jsonl": "a23da381d8cdbf262041baf98e9e3de85b9719b6ab66964278c33ad5f7696ece",
+  "measurements.csv": "bfdd7ff5a68ed1a72746e5e091c7aae066e1ca40c10c162265e01fb5800285f7",
+  "raw/en_wikipedia-00.bin": "da276befeb4cffdda51be6e777f1075a375563c9000139058bc8fce2701fdc53",
+  "raw/en_wikipedia-01.bin": "e7027db787b45c8fed31da8f7fd2152ad30274e3e76d91c95d0efb8a7524544f",
+  "raw/en_wikipedia-02.bin": "67d61834de4be11f3f87f74aee62065bf2c7100021f1fae6d73b8e6857ac37e9",
+  "raw/mathlib-00.bin": "ac1ba27b5b42b73553d6d234754032aa2b17bf3ee74018b25d2e746a79965616",
+  "raw/mathlib-01.bin": "38417774e0f3d3698f44e1f69b51514b4ad429e1cbd27411fe7e05848de21042",
+  "raw/mathlib-02.bin": "238398ce9eb00b395dd54edc424de03a5bb58f4b4f27b9b4cf7cb390f4928e9d",
+  "raw/python_docs-00.bin": "63064d9dbec912a6d0e89089b16544e5488fbdc06293be4fa8df3c64d37739f0",
+  "raw/python_docs-01.bin": "e5da06f2db7559a6539f9a8f48f3ceaa4395f82800160f48f8c4208f4be57c27",
+  "raw/python_docs-02.bin": "3c2b7a87519b3e7b1513f5fbb12c9d37ba715c402a6bf032f1b584d555eb979b",
+  "raw/tr_wikipedia-00.bin": "e122f55a12e1407164bbbf07d034d1f2bdc6b2edcfb438c3400536b3dcac2488",
+  "raw/tr_wikipedia-01.bin": "fa9e31bccc2b1bcf636176706ea020019e678634374f095a5c7c1497ed88180d",
+  "raw/tr_wikipedia-02.bin": "4fe85bff8725c62c8be96a7f82b7e9bf782f93af3b29b4bfab96115499b8296b",
+  "raw/tr_wikipedia-03.bin": "f5d490cfdcfbf01720f263bb331ed89b5c622871ff8afd9c0f00420df1717db8",
+  "raw/tr_wikisource-00.bin": "9f06d555409e47515c996e4257f1d2029112c101e6f6a32816415c0c651d8bed",
+  "raw/tr_wikisource-01.bin": "455c56e1f42f1cbbec9eacddf280c987a70e50167fd309eef4bfb7aec635f431",
+  "raw/tr_wikisource-02.bin": "0fe0bec736889344d94e745af7d2da1c1737dec6523c78b05e3f6ab51b4e6554",
+  "rejections.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "summary.json": "350cbdf0e30689cf922439b273a59df5d3db504a9de57b2aba8f8ea104f97727"
+}

@@ -1,0 +1,22 @@
+{
+  "response_body_bytes": 3540303,
+  "downloaded_body_bytes": 0,
+  "replay_source": "pilot_run_001",
+  "tokenizer_sha256": "ec3da135a6d34e558d2bca42fac6e0390545dcb0f3b30c9811a3e74db4a72f73",
+  "elapsed_seconds": 1.013,
+  "documents": 16,
+  "tokens": 169052,
+  "language_tokens": {
+    "tr": 44773,
+    "en": 100511,
+    "zxx": 23768
+  },
+  "domain_tokens": {
+    "turkish_natural": 5830,
+    "turkish_knowledge": 28624,
+    "science_technology": 28889,
+    "english_other_translation": 54473,
+    "programming": 27468,
+    "mathematics_logic": 23768
+  }
+}

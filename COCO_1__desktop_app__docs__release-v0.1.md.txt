@@ -1,0 +1,50 @@
+# COCO Desktop v0.1 yayın raporu
+
+## Yayın
+
+Windows 64 bit için PyInstaller tek klasör paketi [COCO.exe](../dist-v0.1/COCO/COCO.exe) konumunda oluşturuldu. `dist-v0.1/COCO` klasörünün tamamı dağıtılmalıdır. Önceki `dist-phase4` paketi korunmuştur. Kaynaklar `main.py` ve `coco_desktop/` içindedir.
+
+## Doğrulama sonuçları
+
+| Kontrol | Geçti | Başarısız | Atlandı |
+|---|---:|---:|---:|
+| Masaüstü birim ve bütünleşme testleri | 37 | 0 | 0 |
+| Mevcut tokenizer testleri | 13 | 0 | 0 |
+| Kaynak açılış denemesi | 1 | 0 | 0 |
+| Paketli EXE açılış denemesi | 1 | 0 | 0 |
+
+Masaüstü testleri gezinme, sohbet, ayarlar, üç simülasyon modu, onay ve ret, Düşünme Modu, kuyruk, durdurma, yeniden açılış, geçmiş ve geçici klasörlerde metin düzenleme ile geri yüklemeyi kapsar. Tokenizer testlerinde iki SWIG kullanımdan kaldırma uyarısı görüldü. Ayrı `agent_engine` projesinin test paketi bu masaüstü yayın doğrulamasında çalıştırılmadı.
+
+Paketli uygulama Windows üzerinde `--smoke-test` ile 0 çıkış kodu verdi. Bu deneme pencereyi oluşturur, simülasyon onayını ve acil durdurmayı kontrol eder. Türkçe Qt çeviri dosyası, Windows platform eklentisi ve Python kaynak arşivi pakette bulundu. Kaynak uygulama aynı açılış denemesini geçti.
+
+## Bileşen durumu
+
+| Bileşen | Durum |
+|---|---|
+| Türkçe arayüz, gezinme, tema ve ayarlar | Çalışır |
+| Sohbet, Düşünme Modu ve araçlar | Simülasyon |
+| Üç izin seçeneği ve onay paneli | Simülasyon akışı |
+| Kuyruk, durdurma, geçmiş | Simülasyon görevleri için çalışır |
+| Dosya Merkezi, metin editörü ve sürümler | Kullanıcı tarafından başlatılan yerel işlemler |
+| Çalışma alanı listesi | Gezinme için çalışır |
+| Model sağlayıcı arayüzü ve seçim kaydı | Mevcut, gerçek çıkarım yok |
+| SQLite | Sohbet, ayarlar, görevler, hafıza ve sürümler yerelde |
+| Proje yönetimi ve bilgi kütüphanesi | Bilgilendirme ekranı |
+
+## Sınırlar
+
+İzin seçenekleri gerçek erişim denetimi sağlamaz. Çalışma alanı listesi dosya erişimini sınırlandırmaz. Editör UTF-8 metinleri 2 MB sınırına kadar işler ve tam sürümleri SQLite içinde saklar. Satır sonları kaydetme sırasında değişebilir. Dosya işlemleri görev kuyruğundan bağımsızdır.
+
+Kısa simülasyon adımları Qt zamanlayıcısıyla ilerler. Uzun işlemler için ayrı çalışan yoktur. Acil durdurma yalnızca mevcut simülasyon kuyruğunu etkiler. Gerçek model, dış hizmet, komut yürütme ve otomatik Windows oturum açılışı bulunmaz.
+
+## Görüntüler
+
+Görüntüler gerçek Qt penceresinin geçici örnek verilerle oluşturulmuş görüntüleridir. Kullanıcı verisi içermez.
+
+![Sohbet ve görev izleme](images/sohbet.png)
+
+![Araç Merkezi](images/arac-merkezi.png)
+
+## Sonraki adım
+
+Masaüstü v0.1 özellik kapsamını dondurun. COCO-1 tokenizer sonuçlarını ve dışa aktarma uyumluluğunu tamamladıktan sonra model mühendisliğine geçin. GGUF uyumluluğu henüz doğrulanmadı. [Model entegrasyonu](model-integration.md) belgesinde bağlantı sözleşmesi açıklanır.

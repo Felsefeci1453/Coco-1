@@ -1,0 +1,178 @@
+"""Deterministic, in-process simulation for desktop workflow demonstrations."""
+import json
+import sqlite3
+import time
+import uuid
+from pathlib import Path
+from .models import BaseModelProvider, LocalModelProvider, MockModelProvider
+
+MODES = ("FULL ACCESS", "AUTONOMOUS DECISION", "APPROVAL AT EVERY STEP")
+
+
+class Repository:
+    def __init__(self, path):
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(path)
+        self.db.row_factory = sqlite3.Row
+        version = self.db.execute("PRAGMA user_version").fetchone()[0]
+        if version > 4:
+            self.db.close()
+            raise ValueError("This database was created by a newer COCO version")
+        self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS messages (
+                id INTEGER PRIMARY KEY, role TEXT, body TEXT, created REAL);
+            CREATE TABLE IF NOT EXISTS tasks (
+                id TEXT PRIMARY KEY, state TEXT NOT NULL, updated REAL);
+            CREATE TABLE IF NOT EXISTS events (
+                id INTEGER PRIMARY KEY, task_id TEXT, body TEXT, created REAL);
+            CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+            CREATE TABLE IF NOT EXISTS memories (id INTEGER PRIMARY KEY, body TEXT);
+            CREATE TABLE IF NOT EXISTS conversations (
+                id TEXT PRIMARY KEY, title TEXT NOT NULL, created REAL NOT NULL);
+            CREATE TABLE IF NOT EXISTS attachments (
+                id INTEGER PRIMARY KEY, conversation_id TEXT NOT NULL,
+                path TEXT NOT NULL, created REAL NOT NULL);
+            CREATE TABLE IF NOT EXISTS file_versions (
+                id INTEGER PRIMARY KEY, path TEXT NOT NULL, body TEXT NOT NULL,
+                action TEXT NOT NULL, created REAL NOT NULL);
+        """)
+        columns = {r["name"] for r in self.db.execute("PRAGMA table_info(messages)")}
+        with self.db:
+            if "conversation_id" not in columns:
+                self.db.execute("ALTER TABLE messages ADD COLUMN conversation_id TEXT DEFAULT 'default'")
+            self.db.execute("INSERT OR IGNORE INTO conversations VALUES(?,?,?)",
+                            ("default", "Original conversation", time.time()))
+            self.db.execute("PRAGMA user_version=4")
+
+    def save_file_version(self, path, body, action):
+        with self.db:
+            cursor = self.db.execute(
+                "INSERT INTO file_versions(path,body,action,created) VALUES(?,?,?,?)",
+                (str(path), body, action, time.time()))
+        return cursor.lastrowid
+
+    def file_versions(self):
+        return list(self.db.execute(
+            "SELECT id,path,action,created FROM file_versions ORDER BY id DESC"))
+
+    def file_version(self, ident):
+        return self.db.execute("SELECT * FROM file_versions WHERE id=?", (ident,)).fetchone()
+
+    def close(self):
+        self.db.close()
+
+    def backup_to(self, destination):
+        destination = Path(destination)
+        # Create a new file only. Never replace an existing database.
+        with destination.open("xb"):
+            pass
+        copy = sqlite3.connect(destination)
+        try:
+            self.db.backup(copy)
+        finally:
+            copy.close()
+
+    def message(self, role, body, conversation_id="default"):
+        with self.db:
+            self.db.execute("INSERT INTO messages(role,body,created,conversation_id) VALUES(?,?,?,?)",
+                            (role, body, time.time(), conversation_id))
+
+    def messages(self, conversation_id=None):
+        if conversation_id is None:
+            return list(self.db.execute("SELECT role,body,created FROM messages ORDER BY id"))
+        return list(self.db.execute(
+            "SELECT role,body,created FROM messages WHERE conversation_id=? ORDER BY id",
+            (conversation_id,)))
+
+    def add_attachment(self, conversation_id, path):
+        with self.db:
+            self.db.execute("INSERT INTO attachments(conversation_id,path,created) VALUES(?,?,?)",
+                            (conversation_id, str(path), time.time()))
+
+    def attachments(self, conversation_id=None):
+        if conversation_id is None:
+            return list(self.db.execute("SELECT * FROM attachments ORDER BY id DESC"))
+        return list(self.db.execute("SELECT * FROM attachments WHERE conversation_id=? ORDER BY id",
+                                    (conversation_id,)))
+
+    def remove_attachment(self, ident):
+        with self.db:
+            self.db.execute("DELETE FROM attachments WHERE id=?", (ident,))
+
+    def edit_last_message(self, conversation_id, body):
+        with self.db:
+            self.db.execute("""UPDATE messages SET body=? WHERE id=(
+                SELECT id FROM messages WHERE conversation_id=? AND role='You'
+                ORDER BY id DESC LIMIT 1)""", (body, conversation_id))
+
+    def new_conversation(self):
+        ident = str(uuid.uuid4())
+        with self.db:
+            self.db.execute("INSERT INTO conversations VALUES(?,?,?)",
+                            (ident, "New conversation", time.time()))
+        return ident
+
+    def conversations(self):
+        return list(self.db.execute("SELECT * FROM conversations ORDER BY created DESC"))
+
+    def name_conversation(self, ident, message):
+        with self.db:
+            self.db.execute("UPDATE conversations SET title=? WHERE id=? AND title='New conversation'",
+                            (message[:48], ident))
+
+    def tasks(self):
+        return [json.loads(r[0]) for r in self.db.execute("SELECT state FROM tasks ORDER BY updated DESC")]
+
+    def delete_task(self, ident):
+        with self.db:
+            self.db.execute("DELETE FROM events WHERE task_id=?", (ident,))
+            self.db.execute("DELETE FROM tasks WHERE id=?", (ident,))
+
+    def history_events(self, ident):
+        return list(self.db.execute(
+            "SELECT body,created FROM events WHERE task_id=? ORDER BY id", (ident,)))
+
+    def save_task(self, state):
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO tasks VALUES(?,?,?)",
+                            (state["id"], json.dumps(state, ensure_ascii=False), time.time()))
+
+    def last_task(self):
+        row = self.db.execute("SELECT state FROM tasks ORDER BY updated DESC LIMIT 1").fetchone()
+        return json.loads(row[0]) if row else None
+
+    def event(self, task_id, body):
+        with self.db:
+            self.db.execute("INSERT INTO events(task_id,body,created) VALUES(?,?,?)",
+                            (task_id, body, time.time()))
+
+    def events(self, task_id):
+        return [r[0] for r in self.db.execute(
+            "SELECT body FROM events WHERE task_id=? ORDER BY id", (task_id,))]
+
+    def setting(self, key, default=None):
+        row = self.db.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        return json.loads(row[0]) if row else default
+
+    def set_setting(self, key, value):
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO settings VALUES(?,?)",
+                            (key, json.dumps(value)))
+
+    def memories(self):
+        return list(self.db.execute("SELECT id,body FROM memories ORDER BY id"))
+
+    def save_memory(self, body, ident=None):
+        if not body.strip():
+            raise ValueError("Memory cannot be empty")
+        with self.db:
+            if ident is None:
+                self.db.execute("INSERT INTO memories(body) VALUES(?)", (body,))
+            else:
+                self.db.execute("UPDATE memories SET body=? WHERE id=?", (body, ident))
+
+    def delete_memory(self, ident):
+        with self.db:
+            self.db.execute("DELETE FROM memories WHERE id=?", (ident,))
+

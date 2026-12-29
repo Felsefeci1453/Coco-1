@@ -1,0 +1,76 @@
+# Dataset Card — Phase 6.3.2 Storage Pilot Input
+
+## Summary
+
+- **Name:** COCO-1 Phase 6.3.2 eligible training-split storage pilot.
+- **Input release:** `tokenizer/phase6_1_3_targeted/release_v6/train.jsonl` only.
+- **Input SHA256:** `d4b0c0852b35b910eefdc17fd7a4a004893ec8322c137e6e60445c637c49453e`.
+- **Accepted records:** 33,787.
+- **Excluded records:** 395, all excluded because `license_url` was absent.
+- **Eligible original text:** 17,472,463 UTF-8 bytes.
+- **Observed tokenizer token counts:** HF byte BPE 3,884,918; SentencePiece BPE 4,009,529; SentencePiece Unigram 4,020,974.
+- **Pilot release status:** benchmark input manifest and reports only. Temporary serialized data and token binaries were removed at completion.
+
+## Purpose and permitted use
+
+This subset was read and tokenized to compare storage formats with three existing frozen tokenizer candidates. It is not a new corpus release, not a balanced pretraining mixture, and not a tokenizer decision. All source rows were already marked `split=train`. This pilot did not use `source_heldout`, `tatoeba_in_domain`, GSM8K evaluation records, programming evaluation files or Phase 6.3.1 evaluations.
+
+## Inclusion and transformations
+
+Rows were included only when `split` equals `train`, text is a nonempty string, required identity/source/license fields exist, `license_url` is populated, and the text contains no Unicode replacement character U+FFFD. Exact duplicates of original UTF-8 text and duplicates after NFC plus CRLF/CR-to-LF normalization are rejected. The original source text is unchanged during serialization and tokenization; NFC is used only as a deduplication key. The deterministic input-manifest ordering seed is `6322026`.
+
+The absent `license_url` records remain in the source file and are listed in `LOGS/rejections.csv`; they were not silently altered or removed. A missing URL is an evidence gap for this pilot and is not a legal conclusion about the underlying work.
+
+## Composition
+
+| Language | Documents | HF byte BPE tokens |
+|---|---:|---:|
+| Turkish | 24,254 | 3,310,604 |
+| English | 7,050 | 367,900 |
+| Spanish | 666 | 118,156 |
+| Russian | 160 | 32,911 |
+| German | 784 | 30,732 |
+| French | 873 | 24,615 |
+
+The HF token counts are reported only as one example of format-input composition; they are not a tokenizer quality score. Other candidate counts are in `LOGS/language_domain_token_counts.csv`.
+
+| Primary domain | Documents | HF byte BPE tokens |
+|---|---:|---:|
+| Parallel translation | 23,589 | 227,311 |
+| Math/programming | 1,810 | 776,256 |
+| Conversation/instruction | 2,938 | 459,045 |
+| Instruction | 3,040 | 228,425 |
+| Academic humanities | 274 | 727,388 |
+| General articles | 730 | 307,471 |
+| Science/technical | 396 | 246,938 |
+| Educational | 368 | 313,912 |
+| Encyclopedic | 440 | 244,285 |
+| Books/long-form | 104 | 293,508 |
+| Conversation | 86 | 26,268 |
+| Other literature | 12 | 34,111 |
+
+Domain/token sizes are determined by the existing release labels and may be uneven. The number of parallel-translation documents is 69.8% of document count, so the input remains translation-heavy. It should not be described as representative of the final training mixture.
+
+## Sources, licensing and attribution
+
+Every accepted record retains source, source URL, license text, license URL, author/attribution when present, work ID, language, domain, and split in `PILOT_INPUT_MANIFEST.jsonl` or the source release. Sources include Tatoeba, OASST1, AYA, Turkish software documentation, Wikibooks, Turkish/other Wikipedia and travel pages, journals and long-form/public-domain works. Licensing is work/contributor-specific in the source release; this card does not infer rights from a host website. The filter requires an explicit license URL but does not replace a human legal audit.
+
+## Known limitations
+
+- One previously prepared source release; only a few million candidate tokens, not 100M.
+- Strong Tatoeba/parallel-translation concentration; this is a storage test, not domain balancing.
+- Existing source preparation may have already filtered or transformed records; this pilot preserves the supplied text, not the original upstream file bytes.
+- The 395 excluded records include possible source metadata gaps; no investigation or license inference was made here.
+- Token counts vary by candidate. No model was trained and no tokenizer was chosen.
+- `PILOT_INPUT_MANIFEST.jsonl` records membership and per-document text hashes but is not a substitute for the original source archive.
+
+## Reproduction
+
+From the project root, with the project venv and temporary dependencies available:
+
+```powershell
+$env:COCO_STORAGE_DEPS = $env:TEMP
+.\.venv\Scripts\python.exe storage\phase6_3_2_storage_pilot\SCRIPTS\run_pilot.py
+```
+
+The script reads the specified training JSONL and frozen tokenizer artifacts without changing them. It enforces a minimum free-space guard and deletes temporary benchmark files on normal completion.

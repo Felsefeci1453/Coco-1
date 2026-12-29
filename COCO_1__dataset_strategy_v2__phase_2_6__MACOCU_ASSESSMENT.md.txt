@@ -1,0 +1,7 @@
+# MaCoCu değerlendirmesi
+
+Karar **CONDITIONAL**. 2023 tarihli [CLARIN MaCoCu-tr 2.0 kaydı](https://www.clarin.si/repository/xmlui/handle/11356/1802) Jožef Stefan Institute ve ortakların Türkçe web derlemesini tanımlar. Kayıtta 15.961.125 metin, 4.344.850.253 sözcük, 15,07 GB XML ZIP ve yaklaşık 49 GB açılmış XML belirtilir. Bunlar yayıncı sayılarıdır. COCO token ölçümü veya kullanılabilir eğitim arzı değildir.
+
+[Proje açıklaması](https://macocu.eu/) dil modeli kullanımını amaçlar ve URL, dil, akıcılık, hassas içerik gibi üstverileri açıklar. CLARIN kaydı CC0 beyan eder. [CC0 metni](https://creativecommons.org/publicdomain/zero/1.0/legalcode) yalnızca beyan sahibinin sahip olduğu hakları etkiler. Özgün web yazarlarının hakları, ticari kullanım ve yeniden dağıtım izni her sayfa için kanıtlanmış değildir. CC0 kapsamında atıf veya aynı lisansla paylaşma zorunluluğu yoktur; kaynak kaydı yine korunmalıdır.
+
+Tam arşiv indirilmedi. Kaynak URL'leri ve lisans kanıtları belge bazında eşleştirilmeden, kişisel veri taraması ve insan incelemesi tamamlanmadan eğitim verisi sayılamaz. Sonraki adım açık lisanslı alan adlarıyla sınırlı belge seçimi ve hak sahibine dayanan izin kaydıdır. Metadata tek başına yeterli değildir.

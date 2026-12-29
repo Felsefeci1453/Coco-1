@@ -1,0 +1,21 @@
+# Token arzı ve belirsizlikler
+
+Hedef, eğitim sırasında toplam 150 milyar token işlenmesidir. Benzersiz ve onaylı token arzı ile eğitimde tekrar işlenen token sayısı ayrı tutulmalıdır.
+
+## Ölçülen mevcut durum
+
+Phase 2.4 birleşik raporunda 227.428 aday token bulunur. Bu sayı metindeki token oluşumudur ve benzersiz metin tokenı anlamına gelmez. Phase 2.3 batch_005 için 32.582 aday token kaydedildi. Önceki partilerin aynı revizyonları tekrar içermesi nedeniyle parti toplamları toplanmadı. 12 belge karantinada, eğitim için onaylı token sayısı sıfırdır. Yeni veri indirilmedi ve tokenizer yeniden çalıştırılmadı.
+
+## Kaynak ölçeği
+
+[MaCoCu-tr 2.0](https://www.clarin.si/repository/xmlui/handle/11356/1802) 15.961.125 metin ve 4.344.850.253 sözcük bildiriyor. Arşiv 15,07 GB, açılmış XML yaklaşık 49 GB olarak listeleniyor. Bunlar yayıncı istatistikleridir. COCO token sayısı veya hakları doğrulanmış miktar değildir.
+
+[MaCoCu-tr-en 2.0](https://www.clarin.si/repository/xmlui/handle/11356/1816) 1.646.739 giriş ve 89.231.511 sözcük bildiriyor. Cümle arşivi 611,89 MB, belge biçimi 1,86 GB. Biçimler aynı koleksiyonun alternatifleridir. İki MaCoCu kaynağı arasında örtüşme mümkündür.
+
+Diğer kaynaklar için COCO token ölçümü bulunmadı. [Kaynak kataloğu](SCALABLE_TURKISH_SOURCE_CATALOG.csv) boyut türlerini ayrı gösterir. Küçük eğitim kitapları, açık makaleler ve teknik belgeler için büyük arz varsayılmadı.
+
+## Ölçüm planı
+
+Önce hakları doğrulanabilir URL ve eserleri seçin. Kaynak başına örnekleme çerçevesi, izinli belge sayısı, kapsam ve dahil edilme olasılıklarını kaydedin. Onaylanan örnekleri mevcut HF Byte-Level BPE ile CPU üzerinde sayın. Tam ve yakın tekrarları, paralel metin gruplarını ve değerlendirme ayrımını çıkarın. Ölçülmüş oranı yalnız örneklemin temsil ettiği alt kümeye uygulayın. Güvenilir örneklem yoksa tahmin üretmeyin.
+
+Eğitim adımı sayısı ve tekrar politikası bilinmediğinden 150B işleme hedefinin gerçekleştirilebilirliği doğrulanmadı. Tekrarlar veri çeşitliliğini artırmaz. Onaylı arz sıfır olduğundan mevcut kayıtlardan güvenilir bir eğitim takvimi çıkarılamaz.

@@ -1,0 +1,16 @@
+# Phase 2.6 — Edinim öncesi kaynak incelemesi
+
+İnceleme tarihi 2026-12-27 UTC. Bu değerlendirme hukuki görüş yerine geçmez.
+
+## Dar kapsamlı mevzuat pilotu
+
+[5846 sayılı Kanun, madde 31](https://www.mevzuat.gov.tr/MevzuatMetin/1.3.5846.pdf?dil=tr-TR) resmen yayımlanan kanunların çoğaltılmasına, işlenmesine ve bunlardan yararlanmaya izin verir. Makine öğrenimi açıkça adlandırılmaz. Bu genel işleme serbestisi, yalnızca aşağıdaki resmî kanun hükümlerinden oluşan metin için pilot edinim ve hesaplamaya dayanak olarak değerlendirilmiştir. Ticari kullanıma ilişkin bu maddede açık bir sınırlama yoktur. Atıf ve paylaşım-alike lisansı değildir. Kaynak ve sürüm yine kaydedilir. Ek açıklamalar, editoryal notlar, üçüncü taraf alıntıları, görseller ve kişisel veriler kapsam dışıdır.
+
+* [4721 sayılı Türk Medenî Kanunu](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.4721.htm)
+* [6102 sayılı Türk Ticaret Kanunu](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.6102.htm)
+
+Bu iki URL için karar yalnızca resmî hüküm metniyle sınırlı pilot kaynak değerlendirmesidir. İndirilen ham HTML'nin tamamı eğitim için onaylı değildir. Çıkarma kalitesi, kişisel veri ve üçüncü taraf içerik kontrolü ile belge bazlı insan onayı beklenir. Diğer tüm mevzuat otomatik olarak onaylanmaz.
+
+## Diğer kaynaklar
+
+[MaCoCu-tr 2.0](https://www.clarin.si/repository/xmlui/handle/11356/1802) kaydındaki CC0 beyanı, web sayfalarındaki üçüncü taraf haklarını doğrulamaz. [Bianet](https://d-ataman.github.io/bianet/) derlemesi CC BY-SA 4.0 olarak sunulur; haber bazındaki hak ve üçüncü taraf içerik kapsamı netleştirilmeden edinim yapılmaz. Her ikisi koşulludur.

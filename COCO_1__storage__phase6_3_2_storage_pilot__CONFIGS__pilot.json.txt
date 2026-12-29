@@ -1,0 +1,20 @@
+{
+  "phase": "6.3.2",
+  "source": "tokenizer/phase6_1_3_targeted/release_v6/train.jsonl",
+  "source_split_required": "train",
+  "require_license_url": true,
+  "normalization_for_dedup": "NFC with CRLF/CR converted to LF; original text preserved for tokenization",
+  "reject_replacement_character": true,
+  "deduplicate": ["exact_text", "normalized_text"],
+  "random_seed": 6322026,
+  "formats": {
+    "jsonl_encoding": "UTF-8 compact JSON; ensure_ascii=false; one document per line",
+    "parquet_codec": "zstd",
+    "zstd_level": 3,
+    "token_endianness": "little",
+    "token_index": "uint64 token_start, uint32 token_count per document"
+  },
+  "max_local_write_bytes": 10737418240,
+  "min_free_bytes": 53687091200,
+  "temporary_outputs": "TemporaryDirectory under the phase output directory; removed at exit"
+}

@@ -1,0 +1,58 @@
+"""Bounded official-law pilot. No document is approved for training."""
+import hashlib
+import json
+import shutil
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent
+OUT = BASE / "legislation_pilot_v1"
+URLS = {
+    "4721": "https://www.mevzuat.gov.tr/MevzuatMetin/1.5.4721.htm",
+    "6102": "https://www.mevzuat.gov.tr/MevzuatMetin/1.5.6102.htm",
+}
+LIMIT = 4_000_000
+
+
+def main():
+    if OUT.exists():
+        raise SystemExit("Çıktı zaten var. Yeniden indirme yapılmadı.")
+    OUT.mkdir()
+    records = []
+    for law, url in URLS.items():
+        row = {"law": law, "url": url, "status": "failed",
+               "approval": "quarantine", "evidence": "5846 madde 31"}
+        try:
+            request = urllib.request.Request(url, headers={"User-Agent": "COCO-DataReview/1.0"})
+            with urllib.request.urlopen(request, timeout=40) as response:
+                if response.geturl() != url:
+                    raise ValueError("Beklenmeyen yönlendirme")
+                content_type = response.headers.get("Content-Type", "")
+                if "html" not in content_type.lower():
+                    raise ValueError("HTML yanıtı bekleniyordu")
+                data = response.read(LIMIT + 1)
+                if len(data) > LIMIT:
+                    raise ValueError("Boyut sınırı aşıldı")
+                if not data:
+                    raise ValueError("Boş yanıt")
+                row["content_type"] = content_type
+                row["last_modified"] = response.headers.get("Last-Modified")
+            filename = law + ".html"
+            with (OUT / filename).open("xb") as handle:
+                handle.write(data)
+            row.update(status="downloaded", file=filename, bytes=len(data),
+                       sha256=hashlib.sha256(data).hexdigest())
+        except Exception as exc:
+            row["error"] = str(exc)
+        records.append(row)
+    manifest = {"utc": datetime.now(timezone.utc).isoformat(), "documents": records,
+                "physical_free_bytes": shutil.disk_usage(BASE).free,
+                "training_approved_tokens": 0}
+    with (OUT / "download_manifest.json").open("x", encoding="utf-8") as handle:
+        json.dump(manifest, handle, ensure_ascii=False, indent=2)
+    print(json.dumps(manifest, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

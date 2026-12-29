@@ -1,0 +1,39 @@
+{
+  "status": "passed",
+  "source_sha256_match": true,
+  "accepted_manifest_records": 33787,
+  "unique_doc_ids": true,
+  "rejection_records": 395,
+  "candidate_checks": [
+    {
+      "candidate": "hf_byte_bpe",
+      "tokenizer_sha256": "ec3da135a6d34e558d2bca42fac6e0390545dcb0f3b30c9811a3e74db4a72f73",
+      "tokens": 3884918,
+      "roundtrip_failures": 0,
+      "uint16_safe": true,
+      "language_token_sum_ok": true,
+      "domain_token_sum_ok": true
+    },
+    {
+      "candidate": "sentencepiece_bpe",
+      "tokenizer_sha256": "2fa9ad24434ec6c0f55389f18b1c72ae91b328889d2ca1bc715d2c1a4ae1147e",
+      "tokens": 4009529,
+      "roundtrip_failures": 0,
+      "uint16_safe": true,
+      "language_token_sum_ok": true,
+      "domain_token_sum_ok": true
+    },
+    {
+      "candidate": "sentencepiece_unigram",
+      "tokenizer_sha256": "6e0e700e03fc106a8a9e3de3fa99f05962967af92fc7a178e9a0a03fa20ababf",
+      "tokens": 4020974,
+      "roundtrip_failures": 0,
+      "uint16_safe": true,
+      "language_token_sum_ok": true,
+      "domain_token_sum_ok": true
+    }
+  ],
+  "tokenizer_tests": "13 passed, 0 failed, 2 deprecation warnings",
+  "temporary_files_removed": true,
+  "temporary_peak_bytes": 312134277
+}

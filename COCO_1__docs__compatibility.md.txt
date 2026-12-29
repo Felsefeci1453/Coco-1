@@ -1,0 +1,15 @@
+# Compatibility
+
+SentencePiece distinguishes control symbols from user-defined symbols. See https://github.com/google/sentencepiece/blob/master/doc/special_symbols.md and https://github.com/google/sentencepiece/blob/master/doc/options.md .
+
+Hugging Face Tokenizers byte-level BPE uses a byte-to-Unicode alphabet and a matching decoder. See https://huggingface.co/docs/tokenizers/en/api/decoders and https://huggingface.co/docs/tokenizers/python/master/api/reference.html .
+
+llama.cpp conversion depends on model architecture, tokenizer metadata and pre-tokenization. See https://github.com/ggml-org/llama.cpp/blob/master/docs/development/HOWTO-add-model.md and https://github.com/ggml-org/llama.cpp/blob/master/convert_hf_to_gguf.py . Conversion remains unverified until a concrete model and converter are tested.
+
+## Implementation details
+
+The SP export uses Transformers 4.57.3's `SpmConverter` with identity-compatible normalization, no dummy prefix and a byte-fallback decoder. The converter reads SP model piece scores and uses BPE merges or a Unigram model according to the trainer type. See https://github.com/huggingface/transformers/blob/v4.57.3/src/transformers/convert_slow_tokenizer.py .
+
+HF fast and native SentencePiece can choose different segmentations, even when decoded text agrees. The held-out audits found Unigram differences. Base control spellings also differ because HF registers them as added tokens. Treat exact token-ID parity as a deployment gate for the chosen runtime. See [the measured results](results.md).
+
+The GGUF converter selects tokenizer handling in the context of a model architecture. A standalone tokenizer directory cannot validate the full conversion or llama.cpp runtime. The relevant converter source and documentation were consulted on 2026-12-25. Their moving branches may change.

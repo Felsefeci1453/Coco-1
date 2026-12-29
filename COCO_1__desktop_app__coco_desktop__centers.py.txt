@@ -1,0 +1,59 @@
+"""Local attachment references and information views."""
+from pathlib import Path
+from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QListWidget,
+                               QPushButton, QVBoxLayout, QWidget)
+from .browsers import stamp
+from .i18n import tr
+
+class FileCenter(QWidget):
+    def __init__(self, repo, attach, open_workspace=None):
+        super().__init__()
+        self.repo, self.attach = repo, attach
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel("Dosya Merkezi", objectName="title"))
+        note = QLabel("Ekler yalnızca yerel dosya yollarını kaydeder. Dosya içeriği okunmaz veya yüklenmez.", objectName="muted")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        self.items = QListWidget()
+        layout.addWidget(self.items)
+        row = QHBoxLayout()
+        add = QPushButton("Dosya ekle")
+        add.clicked.connect(attach)
+        remove = QPushButton("Ek kaydını kaldır")
+        remove.clicked.connect(self.remove)
+        row.addWidget(add)
+        row.addWidget(remove)
+        if open_workspace:
+            row.addWidget(self.workspace_button(open_workspace))
+        row.addStretch()
+        layout.addLayout(row)
+        self.ids = []
+
+    @staticmethod
+    def workspace_button(callback):
+        button = QPushButton("Çalışma alanlarını aç")
+        button.clicked.connect(callback)
+        return button
+
+    def refresh(self):
+        self.items.clear()
+        rows = self.repo.attachments()
+        self.ids = [r["id"] for r in rows]
+        for r in rows:
+            self.items.addItem(str(r["path"]) + " · " + stamp(r["created"]))
+
+    def remove(self):
+        index = self.items.currentRow()
+        if 0 <= index < len(self.ids):
+            self.repo.remove_attachment(self.ids[index])
+            self.refresh()
+
+def info_page(title, body):
+    page = QWidget()
+    layout = QVBoxLayout(page)
+    layout.addWidget(QLabel(title, objectName="title"))
+    text = QLabel(body, objectName="muted")
+    text.setWordWrap(True)
+    layout.addWidget(text)
+    layout.addStretch()
+    return page

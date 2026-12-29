@@ -1,0 +1,57 @@
+"""In-memory tools for demonstrations. No external resources are used."""
+from dataclasses import dataclass
+from datetime import datetime, timezone
+
+
+def timestamp():
+    return datetime.now(timezone.utc).timestamp()
+
+
+def simulate_step(step, objective):
+    if objective.startswith("!fail"):
+        raise ValueError("Simulated tool failure")
+    return {"step": step, "result": "Simulated step completed"}
+
+
+def preview_text(step, objective):
+    preview = objective[:160] + ("…" if len(objective) > 160 else "")
+    return {"step": step, "result": "Metin önizlemesi · " + preview}
+
+
+def count_words(step, objective):
+    return {"step": step, "result": f"İşlenen metin · {len(objective.split())} sözcük"}
+
+
+@dataclass(frozen=True)
+class Tool:
+    id: str
+    title: str
+    category: str
+    description: str
+    function: object
+    simulated: bool = True
+
+
+class MockToolRegistry:
+    def __init__(self, repo=None):
+        self.repo = repo
+        definitions = (
+            Tool("simulate_step", "Adım benzetimi", "Görev", "Bir görev adımını bellekte canlandırır.", simulate_step),
+            Tool("preview_text", "Metin önizlemesi", "Metin", "Girilen metnin kısa bir önizlemesini üretir.", preview_text),
+            Tool("count_words", "Sözcük sayacı", "Metin", "Girilen metindeki sözcükleri sayar.", count_words),
+        )
+        self.tools = {tool.id: tool for tool in definitions}
+
+    def enabled(self, name):
+        return name in self.tools and (self.repo is None or self.repo.setting("tool_enabled:" + name, True))
+
+    def configure(self, name, enabled):
+        if name not in self.tools:
+            raise ValueError("Araç bulunamadı.")
+        if self.repo:
+            self.repo.set_setting("tool_enabled:" + name, bool(enabled))
+
+    def call(self, name, step, objective):
+        if not self.enabled(name):
+            raise ValueError("Deneme aracı kullanılamıyor: " + name)
+        return self.tools[name].function(step, objective)

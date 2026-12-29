@@ -1,0 +1,11 @@
+# Sonraki adımlar
+
+1. Önce 12 karantina paketi için insan incelemesi yapın. Özellikle Yalnız Efe nüsha belirsizliğini, kitapların bölüm haklarını ve iletişim bilgilerini çözün. Karar veren kişi, kapsam, tarih ve kanıtı kaydedin.
+2. Türkçe Python belgelerinden tek bir sürüm dalını ve TÜBA yerine izin kapsamı uygun ders metinlerini değerlendirin. Açık dergi kayıtlarından yalnız üstveri keşfi yapın. Her makalenin lisansını özgün PDF üzerinden doğrulayın.
+3. MaCoCu için yayıncı beyanını URL düzeyindeki haklardan ayırın. Hak kanıtı bulunan alan adları ve belgelerden izinli bir alt küme tanımlayın. Tam arşivi indirmeyin. 49 GB açılmış XML için bütçe ve geçici alan hesabı yapın.
+4. Doğal konuşma için Real-TurnTurk metin izinlerini ve katılımcı rızasını doğrulayın. Ses ve görüntüyü bu projeye almayın.
+5. Yalnız insan tarafından kaynak düzeyinde incelenmiş ve boyutu sınırlandırılmış parçaları karantinaya alın. Belge düzeyinde hak, kişisel veri, dil, kalite ve tekrar incelemesi tamamlanmadan eğitim onayı vermeyin.
+6. Ayrı eser ve kaynaklardan değerlendirme bölmesi oluşturun. Aynı kitap ve çeviri gruplarının iki bölmeye düşmesini engelleyin. Onaylanan metinlerin tokenlarını ölçüp arz raporunu güncelleyin.
+7. Bianet haberlerini çeviri ve kişisel veri incelemesine alın. Resmî mevzuat için 5846 madde 31 kapsamını sürüm bazında doğrulayın. Her iki kaynağın ölçeğini ölçmeden eğitim arzı varsaymayın.
+
+Bu öneriler yeni bir kaynağın veya belgenin onayı değildir.

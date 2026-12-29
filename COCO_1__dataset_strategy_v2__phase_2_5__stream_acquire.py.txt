@@ -1,0 +1,124 @@
+"""İnsan tarafından incelenmiş kaynak parçalarını sınırlı ve devam edilebilir indirir.
+
+İndirilen dosyalar yalnızca karantinaya gider. Eğitim onayı üretmez.
+"""
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import urllib.request
+from pathlib import Path
+from urllib.parse import urlsplit
+
+ROOT = Path(__file__).resolve().parent
+RESERVE = 10_000_000_000
+LIMIT = 80_000_000_000
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def used(path):
+    return sum(p.stat().st_size for p in path.rglob("*") if p.is_file()) if path.exists() else 0
+
+
+def validate(entry):
+    url = urlsplit(entry["url"])
+    if url.scheme != "https" or not url.hostname or url.username or url.password:
+        raise ValueError("HTTPS kaynak adresi gerekli")
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", entry["id"]):
+        raise ValueError("Geçersiz parça kimliği")
+    if not re.fullmatch(r"[0-9a-f]{64}", entry["sha256"]):
+        raise ValueError("Yayımlanmış veya önceden doğrulanmış SHA256 gerekli")
+    if entry.get("acquisition_review") != "human_reviewed" or not entry.get("evidence") or not entry.get("reviewer"):
+        raise ValueError("İnsan kaynak incelemesi ve kanıt kaydı gerekli")
+    if type(entry.get("max_bytes")) is not int or entry["max_bytes"] <= 0:
+        raise ValueError("Pozitif kaynak sınırı gerekli")
+
+
+class SameHostRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        old, new = urlsplit(req.full_url), urlsplit(newurl)
+        if new.scheme != "https" or new.netloc != old.netloc:
+            raise ValueError("Farklı sunucuya yönlendirme için yeni inceleme gerekli")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def acquire(entry, destination, opener=None, available=None):
+    validate(entry)
+    destination.mkdir(parents=True, exist_ok=True)
+    target = destination / (entry["id"] + ".data")
+    part = destination / (entry["id"] + ".part")
+    state = destination / (entry["id"] + ".resume.json")
+    if target.exists():
+        if digest(target) != entry["sha256"]:
+            raise ValueError("Mevcut dosyanın özeti uyuşmuyor")
+        return target
+    offset = part.stat().st_size if part.exists() else 0
+    cap = entry["max_bytes"]
+    if offset > cap:
+        raise ValueError("Kısmi dosya sınırı aşıyor")
+    prior = json.loads(state.read_text(encoding="utf-8")) if state.exists() else {}
+    if offset and (prior.get("url") != entry["url"] or prior.get("sha256") != entry["sha256"] or not prior.get("etag") or prior["etag"].startswith("W/")):
+        raise ValueError("Devam için aynı kaynak ve güçlü ETag gerekli")
+    free = shutil.disk_usage(destination).free
+    if available is not None:
+        free = available
+    base = destination.parent
+    previous = used(ROOT.parent / "phase_2_3") + used(ROOT.parent / "phase_2_4")
+    if free - (cap - offset) < RESERVE or previous + used(base) + cap - offset > LIMIT:
+        raise ValueError("Depolama bütçesi veya fiziksel rezerv yetersiz")
+    headers = {"Accept-Encoding": "identity", "User-Agent": "COCO1-Research/2.5"}
+    if offset:
+        headers.update({"Range": f"bytes={offset}-", "If-Range": prior["etag"]})
+    req = urllib.request.Request(entry["url"], headers=headers)
+    opener = opener or urllib.request.build_opener(SameHostRedirect()).open
+    with opener(req, timeout=60) as response:
+        etag = response.headers.get("ETag", "")
+        if offset and (response.status != 206 or response.headers.get("Content-Range", "").split("/")[0].split("-")[0] != f"bytes {offset}" or etag != prior["etag"]):
+            raise ValueError("Sunucu devam aralığını doğrulamadı")
+        if not offset and response.status != 200:
+            raise ValueError("Beklenmeyen yanıt")
+        length = response.headers.get("Content-Length")
+        if length and offset + int(length) > cap:
+            raise ValueError("Kaynak boyutu sınırı aşıyor")
+        state.write_text(json.dumps({"url": entry["url"], "sha256": entry["sha256"], "etag": etag}), encoding="utf-8")
+        received = 0
+        with part.open("ab" if offset else "wb") as out:
+            while True:
+                chunk = response.read(min(65536, cap - offset - received + 1))
+                if not chunk:
+                    break
+                if offset + received + len(chunk) > cap:
+                    raise ValueError("Aktarım sınırı aşıldı")
+                out.write(chunk)
+                received += len(chunk)
+        if length and received != int(length):
+            raise ValueError("Eksik aktarım; kısmi dosya korundu")
+    if digest(part) != entry["sha256"]:
+        raise ValueError("SHA256 uyuşmadı; dosya karantinada tutuldu")
+    part.rename(target)
+    return target
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", type=Path, help="İnsan incelemesi kayıtlı tek parça JSON dosyası")
+    parser.add_argument("--fetch", action="store_true", help="Açıkça indirmeyi başlat")
+    args = parser.parse_args()
+    entry = json.loads(args.manifest.read_text(encoding="utf-8"))
+    validate(entry)
+    if args.fetch:
+        print(acquire(entry, ROOT / "quarantine"))
+    else:
+        print("Kayıt biçimi doğrulandı. İndirme başlatılmadı.")
+
+
+if __name__ == "__main__":
+    main()

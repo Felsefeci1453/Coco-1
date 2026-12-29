@@ -1,0 +1,73 @@
+import hashlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from stream_acquire import acquire, validate
+
+
+class Response(io.BytesIO):
+    def __init__(self, body, status=200, headers=None):
+        super().__init__(body)
+        self.status = status
+        self.headers = headers or {}
+
+
+class AcquisitionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dest = Path(self.tmp.name) / "quarantine"
+        self.body = b"test-bytes-only"
+        self.entry = dict(id="test", url="https://example.org/test",
+                          sha256=hashlib.sha256(self.body).hexdigest(),
+                          max_bytes=100, acquisition_review="human_reviewed",
+                          evidence="test fixture", reviewer="test fixture")
+        self.free = 100_000_000_000
+
+    def test_unreviewed(self):
+        with self.assertRaises(ValueError):
+            validate(dict(self.entry, acquisition_review="pending"))
+
+    def test_fetch_and_cache(self):
+        def opener(req, timeout):
+            return Response(self.body, headers={"Content-Length": str(len(self.body)), "ETag": '"v1"'})
+        result = acquire(self.entry, self.dest, opener, self.free)
+        self.assertEqual(result.read_bytes(), self.body)
+        self.assertEqual(acquire(self.entry, self.dest, lambda *a, **k: self.fail(), self.free), result)
+
+    def test_resume(self):
+        self.dest.mkdir()
+        (self.dest / "test.part").write_bytes(self.body[:4])
+        (self.dest / "test.resume.json").write_text(json.dumps(
+            dict(url=self.entry["url"], sha256=self.entry["sha256"], etag='"v1"')), encoding="utf-8")
+        def opener(req, timeout):
+            self.assertEqual(req.get_header("Range"), "bytes=4-")
+            return Response(self.body[4:], 206, {"ETag": '"v1"',
+                            "Content-Range": f"bytes 4-{len(self.body)-1}/{len(self.body)}"})
+        self.assertEqual(acquire(self.entry, self.dest, opener, self.free).read_bytes(), self.body)
+
+    def test_hash_mismatch(self):
+        with self.assertRaises(ValueError):
+            acquire(self.entry, self.dest, lambda *a, **k: Response(b"wrong"), self.free)
+        self.assertTrue((self.dest / "test.part").exists())
+        self.assertFalse((self.dest / "test.data").exists())
+
+    def test_reserve(self):
+        with self.assertRaises(ValueError):
+            acquire(self.entry, self.dest, lambda *a, **k: self.fail(), 10)
+
+    def test_resume_rejected(self):
+        self.dest.mkdir()
+        (self.dest / "test.part").write_bytes(self.body[:4])
+        (self.dest / "test.resume.json").write_text(json.dumps(
+            dict(url=self.entry["url"], sha256=self.entry["sha256"], etag='"v1"')), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            acquire(self.entry, self.dest, lambda *a, **k: Response(self.body), self.free)
+        self.assertEqual((self.dest / "test.part").read_bytes(), self.body[:4])
+
+
+if __name__ == "__main__":
+    unittest.main()

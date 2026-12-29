@@ -1,0 +1,404 @@
+{
+  "paragraphs": 49,
+  "language_indicators": {
+    "undetermined": 20,
+    "tr_candidate": 29
+  },
+  "replacement_character_flags": 0,
+  "email_pattern_flags": 0,
+  "limitations": "Heuristic only; no full privacy, language or legal verification.",
+  "records": [
+    {
+      "id": "4721-1",
+      "turkish_stopword_hits": 1,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 9
+    },
+    {
+      "id": "4721-2",
+      "turkish_stopword_hits": 1,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 11
+    },
+    {
+      "id": "4721-3",
+      "turkish_stopword_hits": 2,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 10
+    },
+    {
+      "id": "4721-4",
+      "turkish_stopword_hits": 3,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 11
+    },
+    {
+      "id": "4721-5",
+      "turkish_stopword_hits": 2,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 15
+    },
+    {
+      "id": "4721-6",
+      "turkish_stopword_hits": 1,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 19
+    },
+    {
+      "id": "4721-7",
+      "turkish_stopword_hits": 1,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 5
+    },
+    {
+      "id": "4721-8",
+      "turkish_stopword_hits": 0,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 2
+    },
+    {
+      "id": "4721-9",
+      "turkish_stopword_hits": 2,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 2
+    },
+    {
+      "id": "4721-10",
+      "turkish_stopword_hits": 1,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 8
+    },
+    {
+      "id": "4721-11",
+      "turkish_stopword_hits": 0,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 4
+    },
+    {
+      "id": "4721-12",
+      "turkish_stopword_hits": 1,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 12
+    },
+    {
+      "id": "4721-13",
+      "turkish_stopword_hits": 3,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 27
+    },
+    {
+      "id": "4721-14",
+      "turkish_stopword_hits": 1,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 11
+    },
+    {
+      "id": "4721-15",
+      "turkish_stopword_hits": 0,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 9
+    },
+    {
+      "id": "4721-16",
+      "turkish_stopword_hits": 3,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 30
+    },
+    {
+      "id": "4721-17",
+      "turkish_stopword_hits": 0,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 13
+    },
+    {
+      "id": "4721-18",
+      "turkish_stopword_hits": 2,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 12
+    },
+    {
+      "id": "4721-19",
+      "turkish_stopword_hits": 1,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 3
+    },
+    {
+      "id": "4721-20",
+      "turkish_stopword_hits": 1,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 6
+    },
+    {
+      "id": "4721-21",
+      "turkish_stopword_hits": 3,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 23
+    },
+    {
+      "id": "4721-22",
+      "turkish_stopword_hits": 5,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 9
+    },
+    {
+      "id": "4721-23",
+      "turkish_stopword_hits": 2,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 2
+    },
+    {
+      "id": "4721-24",
+      "turkish_stopword_hits": 1,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 12
+    },
+    {
+      "id": "4721-25",
+      "turkish_stopword_hits": 1,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 17
+    },
+    {
+      "id": "6102-1",
+      "turkish_stopword_hits": 5,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 21
+    },
+    {
+      "id": "6102-2",
+      "turkish_stopword_hits": 4,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 15
+    },
+    {
+      "id": "6102-3",
+      "turkish_stopword_hits": 3,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 6
+    },
+    {
+      "id": "6102-4",
+      "turkish_stopword_hits": 3,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 14
+    },
+    {
+      "id": "6102-6",
+      "turkish_stopword_hits": 1,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 14
+    },
+    {
+      "id": "6102-7",
+      "turkish_stopword_hits": 9,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 32
+    },
+    {
+      "id": "6102-8",
+      "turkish_stopword_hits": 0,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 3
+    },
+    {
+      "id": "6102-9",
+      "turkish_stopword_hits": 1,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 6
+    },
+    {
+      "id": "6102-10",
+      "turkish_stopword_hits": 3,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 6
+    },
+    {
+      "id": "6102-11",
+      "turkish_stopword_hits": 2,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 25
+    },
+    {
+      "id": "6102-12",
+      "turkish_stopword_hits": 2,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 5
+    },
+    {
+      "id": "6102-13",
+      "turkish_stopword_hits": 1,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 18
+    },
+    {
+      "id": "6102-14",
+      "turkish_stopword_hits": 13,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 27
+    },
+    {
+      "id": "6102-15",
+      "turkish_stopword_hits": 9,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 33
+    },
+    {
+      "id": "6102-16",
+      "turkish_stopword_hits": 8,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 26
+    },
+    {
+      "id": "6102-17",
+      "turkish_stopword_hits": 1,
+      "language_indicator": "undetermined",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 5
+    },
+    {
+      "id": "6102-18",
+      "turkish_stopword_hits": 5,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 14
+    },
+    {
+      "id": "6102-19",
+      "turkish_stopword_hits": 4,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 32
+    },
+    {
+      "id": "6102-20",
+      "turkish_stopword_hits": 9,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 15
+    },
+    {
+      "id": "6102-21",
+      "turkish_stopword_hits": 9,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 18
+    },
+    {
+      "id": "6102-22",
+      "turkish_stopword_hits": 3,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 32
+    },
+    {
+      "id": "6102-23",
+      "turkish_stopword_hits": 4,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 25
+    },
+    {
+      "id": "6102-24",
+      "turkish_stopword_hits": 4,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 29
+    },
+    {
+      "id": "6102-25",
+      "turkish_stopword_hits": 7,
+      "language_indicator": "tr_candidate",
+      "replacement_character": false,
+      "email_pattern": false,
+      "turkish_letters": 75
+    }
+  ]
+}

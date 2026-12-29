@@ -1,0 +1,58 @@
+"""Launch the COCO Windows desktop application."""
+import sys
+import tempfile
+from pathlib import Path
+
+from PySide6.QtCore import QCoreApplication, QLibraryInfo, QLocale, QTimer, QTranslator, Qt
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon
+
+from coco_desktop.window import MainWindow, STYLE, app_icon
+
+
+def main():
+    QLocale.setDefault(QLocale("tr_TR"))
+    QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_DontUseNativeDialogs)
+    app = QApplication(sys.argv)
+    translator = QTranslator(app)
+    translations = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+    if translator.load("qtbase_tr", translations):
+        app.installTranslator(translator)
+    app.setOrganizationName("COCO")
+    app.setApplicationName("COCO Desktop")
+    app.setWindowIcon(app_icon())
+    app.setStyleSheet(STYLE)
+    if "--smoke-test" in sys.argv:
+        with tempfile.TemporaryDirectory() as directory:
+            window = MainWindow(Path(directory) / "smoke.sqlite")
+            window.show()
+            def check():
+                try:
+                    window.mode.setCurrentIndex(2)
+                    window.thinking.setChecked(True)
+                    window.input.setText("Desktop smoke test")
+                    window.send()
+                    for _ in range(3):
+                        window.advance()
+                    if not window.yes.isEnabled():
+                        raise RuntimeError("Approval panel did not activate")
+                    window.stop()
+                    if window.flow.task["status"] != "CANCELLED":
+                        raise RuntimeError("Task did not stop")
+                except Exception:
+                    window.close()
+                    app.exit(1)
+                    return
+                window.close()
+                app.exit(0)
+            QTimer.singleShot(0, check)
+            return app.exec()
+    window = MainWindow()
+    if window.repo.setting("start_minimized", False) and QSystemTrayIcon.isSystemTrayAvailable():
+        app.setQuitOnLastWindowClosed(False)
+    else:
+        window.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

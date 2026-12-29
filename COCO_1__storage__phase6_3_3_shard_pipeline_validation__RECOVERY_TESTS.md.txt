@@ -1,0 +1,13 @@
+# Recovery and Integrity Tests
+
+Executed by `SCRIPTS/run_validation.py` on temporary directories and on the isolated Phase 6.3.3 candidate shards. Test data used for fault injection is synthetic and never enters the source corpus or release shards.
+
+Coverage:
+
+- Writer interrupt after a completed document, journal cursor inspection, resume, final shard validation, and a second run proving the completed manifest is reused unchanged.
+- Reader cursor resume proves the returned tail matches the unprocessed suffix exactly.
+- Missing token file, malformed-size/corrupted data, stale checksum, out-of-vocabulary uint16 ID, missing index, incomplete metadata, and wrong tokenizer fingerprint each produce a clear rejection.
+- Candidate output checks token range, unique IDs, document offsets, split, length, checksums and tokenizer fingerprint.
+- Full reader count and sampled document text round-trip are checked for each frozen candidate.
+
+Results are recorded in `RESULTS.json`. A failed recovery assertion stops the run; corrupted or incomplete shards are never accepted as complete.

@@ -1,0 +1,16 @@
+# Özellik yol haritası
+
+| Özellik | Durum | Sonraki çalışma |
+|---|---|---|
+| Kalıcı görev kuyruğu | Simülasyonda mevcut | Uzun görev yaşam döngüsü |
+| Acil durdurma | Simülasyonda mevcut | Gerçek çalışan yaşam döngüsünü ayrıca tasarlama |
+| Görev geçmişi | Mevcut | Daha büyük geçmişlerde ölçüm |
+| Sesli asistan | Planlandı | Görünür, kullanıcı tarafından başlatılan ses arayüzü |
+| Proje yönetimi | Bilgi ekranı | Projeler ve projeye bağlı kayıtlar |
+| Kaynak yönetimi | Planlandı | CPU, bellek ve desteklenen donanım ölçümleri |
+| Zamanlama | Planlandı | Tek seferlik ve yinelenen görevler |
+| Ekran algısı | Planlandı | Kullanıcı tarafından başlatılan görüntü akışı |
+| Uzun süreli hafıza | Elle kayıt mevcut | Kategoriler, arama ve birleştirme |
+| Bilgi kütüphanesi | Bilgi ekranı | Yerel belge dizini ve kaynak gösterimi |
+
+Gerçek model bağlantısı ve araç entegrasyonu henüz doğrulanmadı. Hedef donanım için CUDA varsayılmaz.

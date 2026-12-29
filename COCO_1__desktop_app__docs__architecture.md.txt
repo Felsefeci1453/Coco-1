@@ -1,0 +1,21 @@
+# COCO Desktop mimarisi
+
+## Uygulama
+
+`main.py` Qt uygulamasını, Türkçe yerel ayarları ve ana pencereyi başlatır. `window.py` pencere düzenini, temaları, ayarları, tepsiyi ve durum göstergelerini yönetir. `browsers.py` sohbet ve görev geçmişini, `centers.py` dosya referansları ile bilgi ekranlarını sunar. `chat_format.py` Markdown ve kod bloklarını görüntüler. `i18n.py` arayüz sözlüğünü ve eski kayıtların görüntüleme çevirilerini içerir.
+
+## Görev akışı
+
+`queue.py` görev durumlarını ve sıralı simülasyon ilerlemesini yönetir. `mock_tools.py` bellek içi araçları tanımlar. Üç izin seçeneği simüle edilmiş onay adımlarını belirler. Gerçek kaynak yetkilendirmesi uygulanmaz. Acil durdurma mevcut simülasyon kuyruğunu durdurur ve görevleri iptal eder. Yeniden başlatmada kesilmiş görevler otomatik tekrarlanmaz.
+
+`tool_center.py` araç listesi ve sağlayıcı seçimini sunar. `models.py` sağlayıcı sözleşmesini, deneme sağlayıcılarını ve kayıt defterini içerir. Yeni sağlayıcılar pencere oluşturulurken verilebilir. Ayrıntılar [model entegrasyonu](model-integration.md) belgesindedir.
+
+## Kalıcılık
+
+`workflow.py` SQLite deposunu ve şema geçişlerini yönetir. Şema sürümü 4'tür. Sohbetler, ayarlar, görevler, olaylar, hafıza, ek yolları ve metin sürümleri yerelde saklanır. Sağlayıcı yapılandırmaları ayar tablosunda JSON olarak tutulur. Bu alanlara gizli bilgi yazılmamalıdır.
+
+`workspace_editor.py` kullanıcı tarafından açılan metinleri, fark önizlemesini ve sürüm geri yüklemeyi yönetir. Sürümler tam metin olarak saklanır. Klasör listesi gezinme kolaylığı sağlar ve erişim sınırı oluşturmaz. Dosya işlemleri görev kuyruğundan bağımsızdır.
+
+## Çalıştırma sınırları
+
+Kısa simülasyon adımları Qt zamanlayıcısıyla ilerler. Uzun işlemler için ayrı çalışan altyapısı henüz yoktur. Gerçek çıkarım eklenmeden önce arayüzden bağımsız çalışan, iptal ve sonuç sinyalleri doğrulanmalıdır. Mevcut uygulama bir dil modeli indirmez veya çalıştırmaz.

@@ -1,0 +1,100 @@
+"""Centralized desktop interface translations."""
+import re
+
+TR = {
+    "COCO settings and memory": "COCO ayarları ve hafıza",
+    "Close window to system tray": "Pencereyi kapatınca sistem tepsisine küçült",
+    "Minimize window to system tray": "Küçültünce sistem tepsisine gönder",
+    "Start minimized to tray when launched": "Açılışta sistem tepsisinde başlat",
+    "Show task notifications": "Görev bildirimlerini göster",
+    "Dark": "Koyu", "Light": "Açık", "Theme": "Tema",
+    "Model provider": "Model sağlayıcısı", "Local mock simulation": "Yerel model simülasyonu",
+    "Back up local database": "Yerel veritabanını yedekle",
+    "Windows sign-in launch is not configured.": "Windows oturum açılışında başlatma henüz yapılandırılmadı.",
+    "Saved memories": "Kayıtlı anılar", "Add": "Ekle", "Edit": "Düzenle", "Delete": "Sil",
+    "Create database backup": "Veritabanı yedeği oluştur", "Backup failed": "Yedekleme başarısız",
+    "Backup created": "Yedek oluşturuldu", "A local database copy was created.": "Yerel veritabanı kopyası oluşturuldu.",
+    "Memory": "Hafıza", "Memory text": "Hafıza metni", "Delete memory": "Hafızayı sil",
+    "Delete selected memory?": "Seçili hafıza kaydı silinsin mi?",
+    "COCO · Local workspace": "COCO · Yerel çalışma alanı",
+    "+ New Chat": "+ Yeni Sohbet", "Chat": "Sohbet", "Conversation history": "Sohbet Geçmişi",
+    "Tasks": "Görevlerim", "Projects": "Projelerim", "Activity history": "Etkinlik Geçmişi",
+    "Project management is planned for a future milestone.": "Proje yönetimi ileride eklenecek.",
+    "Settings": "Ayarlar", "Queue idle": "Kuyruk bekliyor", "Emergency STOP": "ACİL DURDUR",
+    "Workspace": "Çalışma Alanı", "LOCAL": "YEREL", "Internet: unknown": "İnternet: bilinmiyor",
+    "Simulation only · Permission modes demonstrate UI behavior and provide no security boundary.":
+      "Simülasyon · İzin seçenekleri arayüz davranışını gösterir; erişim denetimi sağlamaz.",
+    "Permission mode": "İzin modu", "Thinking Mode": "Düşünme Modu",
+    "Conversation": "Sohbet", "Message COCO…": "COCO'ya mesaj yazın…", "Send": "Gönder",
+    "Task monitor": "Görev izleme", "Idle": "Bekliyor", "Plan": "Plan", "Activity": "Etkinlik",
+    "No pending approval": "Bekleyen onay yok", "Approve": "Onayla", "Reject": "Reddet",
+    "Pause": "Duraklat", "Resume": "Sürdür", "Cancel task": "Görevi iptal et",
+    "Show COCO": "COCO'yu göster", "Quit": "Çıkış", "COCO local workspace": "COCO yerel çalışma alanı",
+    "Could not start task": "Görev başlatılamadı", "Desktop smoke test": "Masaüstü denemesi",
+    "A simulated step needs approval": "Simülasyon adımı onay bekliyor",
+    "Simulated task completed": "Simülasyon görevi tamamlandı", "Simulated task failed": "Simülasyon görevi başarısız",
+    "No task yet.": "Henüz görev yok.", "Objective": "Amaç", "Mode": "Mod",
+    "Validation": "Doğrulama", "Summary": "Özet", "Pending": "Bekliyor",
+    "Queue paused": "Kuyruk duraklatıldı", "Queue ready": "Kuyruk hazır",
+    "Thinking": "Düşünme", "on": "açık", "off": "kapalı",
+    "FULL ACCESS": "TAM ERİŞİM", "AUTONOMOUS DECISION": "OTONOM KARAR",
+    "APPROVAL AT EVERY STEP": "HER ADIMDA ONAY",
+    "Mock model · local simulation": "Deneme modeli · yerel simülasyon",
+    "Open conversation": "Sohbeti aç", "Tasks & execution history": "Görevler ve işlem geçmişi",
+    "Search tasks": "Görev ara", "All statuses": "Tüm durumlar", "From": "Başlangıç",
+    "Pause queue": "Kuyruğu duraklat", "Resume queue": "Kuyruğu sürdür",
+    "↑ Move": "↑ Yukarı", "↓ Move": "↓ Aşağı", "Delete record": "Kaydı sil",
+    "Delete this finished or queued task and its history?": "Bu tamamlanmış veya sıradaki görev ve geçmişi silinsin mi?",
+    "Task": "Görev", "Title": "Başlık", "Status": "Durum", "Created": "Oluşturulma",
+    "Started": "Başlangıç", "Finished": "Bitiş", "Request": "İstek",
+    "Modified files": "Değiştirilen dosyalar", "None": "Yok", "Tool calls": "Araç çağrıları",
+    "Approval decisions": "Onay kararları", "Step": "Adım", "Errors": "Hatalar",
+    "QUEUED": "Sırada", "PLANNING": "Planlanıyor", "RUNNING": "Çalışıyor",
+    "WAITING_FOR_APPROVAL": "Onay bekliyor", "PAUSED": "Duraklatıldı",
+    "COMPLETED": "Tamamlandı", "FAILED": "Başarısız", "CANCELLED": "İptal edildi",
+    "approved": "Onaylandı", "rejected": "Reddedildi",
+    "You": "Siz", "Original conversation": "İlk sohbet", "New conversation": "Yeni sohbet",
+    "Review the objective": "Amacı incele", "Produce a simulated result": "Simülasyon sonucu üret",
+    "Validate the simulated result": "Simülasyon sonucunu doğrula",
+    "Produce a simulated response": "Simülasyon yanıtı üret",
+    "Response is nonempty · simulation only": "Yanıt boş değil · yalnızca simülasyon",
+    "Failed": "Başarısız", "Interrupted by previous session": "Önceki oturumda kesildi",
+    "Simulated step completed": "Simülasyon adımı tamamlandı",
+    "Simulated tool failure": "Simülasyon aracı başarısız oldu",
+    "Interrupted by application shutdown": "Uygulama kapanırken kesildi",
+    "Task cancelled by user": "Kullanıcı görevi iptal etti",
+    "Global emergency stop": "Genel acil durdurma",
+    "Task queued": "Görev sıraya alındı", "Planning started": "Planlama başladı",
+    "Plan created": "Plan oluşturuldu", "Task completed": "Görev tamamlandı",
+    "Task paused": "Görev duraklatıldı", "Task resumed": "Görev sürdürüldü",
+    "Queue order updated": "Kuyruk sırası güncellendi",
+    "User approved simulated step": "Kullanıcı simülasyon adımını onayladı",
+    "User rejected simulated step": "Kullanıcı simülasyon adımını reddetti",
+    "Interrupted task marked failed; no automatic replay": "Kesilen görev başarısız işaretlendi; otomatik tekrarlanmadı",
+    "Imported previous desktop task": "Önceki masaüstü görevi aktarıldı",
+}
+PREFIXES = {
+    "Simulated response: ": "Simülasyon yanıtı: ",
+    "Mock tool: ": "Deneme aracı: ",
+    "Simulated approval requested: ": "Simülasyon onayı istendi: ",
+    "Mock tool: simulate_step · ": "Deneme aracı: simulate_step · ",
+    "Task failed: ": "Görev başarısız: ",
+}
+
+def tr(text):
+    return TR.get(text, text)
+
+def display(text):
+    if not isinstance(text, str):
+        return str(text)
+    if text in TR:
+        return TR[text]
+    if text.startswith("Mock tool: ") and " · " in text:
+        tool, step = text[len("Mock tool: "):].split(" · ", 1)
+        names = {"simulate_step": "Adım benzetimi", "preview_text": "Metin önizlemesi",
+                 "count_words": "Sözcük sayacı"}
+        return "Deneme aracı: " + names.get(tool, tool) + " · " + display(step)
+    for prefix, translated in PREFIXES.items():
+        if text.startswith(prefix):
+            return translated + display(text[len(prefix):])
+    return text

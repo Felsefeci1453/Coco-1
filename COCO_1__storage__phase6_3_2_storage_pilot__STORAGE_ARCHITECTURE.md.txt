@@ -1,0 +1,80 @@
+# COCO-1 Scalable Storage Architecture
+
+## Design goals
+
+Keep licensed originals and their provenance recoverable, keep derived data reproducible, and avoid requiring the local Windows SSD or a single Kaggle notebook working directory to hold the full long-term corpus. Treat tokenizer-independent text as canonical; token IDs are a versioned derivative tied to a tokenizer fingerprint. Evaluation data must be isolated from training at source, manifest, access-control and shard namespaces.
+
+## Layer A — Master Data Archive
+
+### Proposed layout
+
+```text
+master/
+  originals/<source-id>/<source-version>/<content-sha256>.<ext>
+  records/<dataset-version>/documents-00000.jsonl.zst
+  indexes/<dataset-version>/documents.parquet
+  licenses/<dataset-version>/source-license-audit.csv
+  dedup/<dataset-version>/exact-and-normalized-hashes.parquet
+  manifests/<dataset-version>/manifest.json + SHA256SUMS
+  quarantine/<dataset-version>/rejected-records.jsonl.zst
+```
+
+`originals/` is immutable and holds only source material whose retention and reuse rights are established. The canonical record stream stores document ID, text, language, domain, source URI/version, license/attribution, work/author grouping, split, text hash and preparation version. Keep provenance per work/contributor when the source license is not uniform. Store rejection reason and source pointer in quarantine; do not silently discard.
+
+### Format roles
+
+- **Canonical portable records:** JSONL + Zstandard, immutable chunks with checksums. It is streamable and easy to inspect after decompression. The measured compact JSONL Zstd was 2.35–2.43 bytes per token on this pilot.
+- **Queryable metadata/index:** Parquet + Zstandard, partitioned by dataset version/split and optionally language/domain. The pilot was 2.08–2.16 bytes/token including text and metadata, and warm local full-column read was about 16–19 ms for this 33.8k-document sample. This does not measure remote query latency.
+- **Original source files:** preserve their original format where rights and size permit; do not rewrite originals into a derived format.
+- **Dedup keys:** store hashes and collision verification metadata separately. Exact hash uses original UTF-8; normalized hash uses NFC and LF line endings. Never use a hash alone as the license record.
+- **Backup:** maintain a second independently verified copy of canonical manifests, metadata, and source objects on another physical failure domain. A mirror on the same disk is not a backup.
+
+### Feasibility comparison
+
+| Option | Capacity and access | Reliability / cost | Kaggle fit | Assessment |
+|---|---|---|---|---|
+| External HDD | High capacity at lower one-time cost; sequential throughput is adequate for bulk archive, slower seeks and portability than SSD. USB and filesystem must be tested. | Device failure and transport risk; use a second copy and periodic SHA256 scrubs. Current price depends on capacity, region and model; no purchase quote was obtained. | Must copy/upload the selected shard sets; not directly attachable as a Kaggle input. | Good low-cost cold/master copy, not the only copy. |
+| External SSD | Faster random/sequential access, lower physical shock sensitivity, generally higher purchase cost per TB. | Still a single device; second-copy requirement remains. Price unverified. | Good staging device for uploading verified partitions, not persistent Kaggle storage. | Useful for working archive or staging where local disk is inadequate. |
+| Cloud object storage | Scales to multi-TB, versionable/object-addressable, supports regional access and lifecycle tiers. | Monthly storage plus requests, retrieval, transfer/egress, replication and possible minimum-retention charges. Public AWS pricing explains these separate components; a region-specific calculator is required for a quote. | Accessible over network if credentials, bandwidth, network policy and notebook access permit. | Strong offsite copy and distribution layer; cost and egress require owner approval. |
+| Hugging Face Datasets | Convenient dataset versioning, discoverability and direct ecosystem integration where each source license permits redistribution. | Platform storage, access, policy and bandwidth terms apply; public visibility is not itself a license. No account/storage quota was inspected. | Can be attached/downloaded as a Kaggle input when available, but transfer and platform access conditions remain. | Suitable for selected public, properly licensed derived partitions, not a universal private master. |
+| Kaggle Dataset / Notebook outputs | Convenient persistent inputs in notebook workflow; immutable versions can be chained as later inputs. | Service/account quotas are not a master archive guarantee. Notebook scratch is ephemeral. | Native fit for bounded inputs and outputs. Public Kaggle notebook documentation describes 20 GB autosaved `/kaggle/working` output and additional scratch that is not saved; verify account UI before use. | Use as compute-adjacent shards/checkpoints, not sole archive for 150B tokens. |
+
+No storage account, paid resource, upload or purchase was created in this phase.
+
+## Layer B — Kaggle training storage
+
+1. Publish/attach only license-cleared, immutable input dataset versions. Split train and evaluation into distinct dataset versions and paths; training code receives only train paths.
+2. Keep each token shard and its index in a manifest row with candidate/tokenizer fingerprint, token count, source release, split, byte size, SHA256 and validations.
+3. Treat `/kaggle/input` as read-only persistent input. Stream one bounded shard at a time; use `/kaggle/working` only for explicitly saved outputs. Use scratch directories for decompression and temporary buffers, assuming they disappear on session end.
+4. Resume by verifying the last completed shard checksum and manifest entry. Write to a temporary name, fsync/close, validate token count and checksum, then atomically promote the shard and append its verified manifest record. Never mark a partially written shard complete.
+5. Check free space before materialization. If output cannot fit, process smaller input windows and write completed artifacts to an approved persistent dataset/object store; never rely on ephemeral scratch for the only copy.
+6. Record notebook code revision, dataset-version IDs, software versions, random seed, and completed shard IDs. Checkpoint model and optimizer only to persistent approved storage.
+
+Kaggle was not connected in this session. Public documentation was reviewed, but the project owner’s account quota and available upload/input capacity remain unverified. The documentation currently says 20 GB of autosaved notebook output; it also describes extra scratch that is not saved between sessions. Treat both as a planning reference, not a project-specific guarantee.
+
+## Layer C — Local Windows development storage
+
+Keep the local SSD for code, frozen tokenizer artifacts, small evaluation subsets, manifests, reports, configs and a bounded pilot. Do not download a 150B-token training corpus. The Phase 6.3.2 persistent output is 10,499,437 bytes (about 10.5 MB); the largest measured simultaneous temporary benchmark files were 312,134,277 bytes and were automatically removed. C: remained above the script’s 50 GiB free-space guard. Temporary benchmark dependencies were installed outside the project venv and did not alter PATH.
+
+## Integrity and versioning rules
+
+- Dataset version IDs are immutable; a changed filter, license decision, normalization policy or split creates a new version.
+- Preserve both original and normalized text hashes and the exact algorithm/version used.
+- Store source URL and license URL per document, plus author/attribution/work grouping when present.
+- Duplicate detection is explicit and auditable; rejected records carry the retained document ID/reason.
+- Content hash each source, shard, index and manifest. Verify before use and after transfer.
+- A token shard’s fingerprint must include tokenizer artifact SHA256, tokenizer library/version, special-token mapping, normalization, and encode options.
+- Train and evaluation manifests are independently generated and checked for document/work/source/translation-group overlap.
+- Never put secrets or credentials in manifests.
+
+## Cost note
+
+For illustrative S3 Standard storage-only arithmetic, use a region-specific price such as the public AWS first-50-TB example rate of `$0.023/GB-month`; this excludes requests, transfers/egress, replication, retrieval and tax. The rate and storage class vary by region and can change. The forecast shows only this transparent illustration; verify with a provider calculator before provisioning. Google Cloud also describes storage, processing and network usage as separate price components. No external price is treated as a quote.
+
+References:
+
+- [Kaggle Notebooks documentation](https://www.kaggle.com/docs/notebooks)
+- [Amazon S3 pricing](https://aws.amazon.com/s3/pricing/)
+- [AWS S3 Standard example rate and cost components](https://docs.aws.amazon.com/it_it/solutions/latest/live-streaming-on-aws-with-amazon-s3/cost-example-1.html)
+- [Google Cloud Storage pricing](https://cloud.google.com/storage/pricing)
+- [Hugging Face Hub storage limits](https://huggingface.co/docs/hub/storage-limits)

@@ -1,0 +1,18 @@
+# Depolama ve edinim planı
+
+Fiziksel disk alanı ile proje bütçesi farklı ölçülerdir. [Ölçüm](STORAGE_SNAPSHOT.json) bayt cinsindendir. Bütçe hesabı önceki iki aşamanın ve bu aşamanın dizinlerindeki dosyaların mantıksal boyutunu toplar. Bu, diskte ayrılmış blok miktarı veya tüm proje boyutu değildir. 90 GB başlangıç bütçesinden 10 GB işlem rezervi ayrılarak 80 GB edinim üst sınırı kullanılır. Önceki 79,997 GB değeri eski aşama ölçümünü yansıtır. Fiziksel boş alan işletim sistemi ve diğer uygulamalarla değişir.
+
+## İş akışı
+
+1. Kaynak kaydını ve her belgenin haklarını inceleyin. Kaynak düzeyinde insan incelemesini belge düzeyinde eğitim onayından ayrı tutun.
+2. Önce küçük, temsil edici ve hakları belirli bir bölüm seçin. Tam MaCoCu arşivini indirmek yerine kaynak URL kapsamını ve bölümün boyutunu doğrulayın. Açılmış XML için ayrıca alan ayırın.
+3. İncelenen HTTPS adresi, beklenen SHA256, üst sınır, inceleyen kişi ve kanıt bağlantısını JSON kaydına yazın. SHA256 bilinmiyorsa önce yayıncıdan doğrulanabilir özet isteyin. Yalnız MD5 bulunan kaynak bu araçla henüz indirilemez.
+4. Araç varsayılan olarak yalnız kaydı kontrol eder. İndirme için açıkça --fetch gerekir. Aktarım parçalar halinde karantinaya yazılır. Güçlü ETag ve sunucu aralık desteği varsa kesilen aktarım sürdürülebilir. Özet uyuşmazlığında dosya eğitim için kullanılmaz.
+5. Önceki işleme hattında belge düzeyinde hak, kişisel veri, kalite, dil, tekrar ve bölme denetimlerini yürütün. Mevcut araç yalnız dosya aktarır, XML ayrıştırmaz ve eğitim onayı vermez.
+6. Onaylanan belge sayısı ve tokenizer ile ölçülen tokenları ayrı raporlayın. Karantina miktarını eğitim arzına eklemeyin.
+
+## Kullanım
+
+Bu dizinde python -m unittest -v test_stream_acquire ile çevrimdışı testleri çalıştırın. İncelenmiş kayıt için python stream_acquire.py kayit.json yalnız biçimi denetler. İndirme ayrıca python stream_acquire.py kayit.json --fetch ile başlatılır. Kayıtta id, url, sha256, max_bytes, acquisition_review (human_reviewed), reviewer ve evidence alanları gereklidir. İnceleme kaydını gerçek kanıt olmadan doldurmayın.
+
+Araç 10 GB fiziksel rezervi ve 80 GB mantıksal sınırı başlangıçta denetler. Eşzamanlı başka süreçlerin disk tüketimi için kesin garanti vermez. Büyük işlerde işlem alanını ve güncel boş alanı ayrıca izleyin.
