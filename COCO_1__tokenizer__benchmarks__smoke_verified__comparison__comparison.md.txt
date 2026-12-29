@@ -1,0 +1,7 @@
+# Candidate comparison
+
+| Algorithm | Requested | Actual | All tokens/word | Turkish tokens/word | Failures |
+|---|---:|---:|---:|---:|---:|
+| sp_bpe | 500 | 500 | 6.045 | 4.774 | 0 |
+| sp_unigram | 500 | 500 | 6.843 | 5.694 | 0 |
+| hf_bpe | 500 | 500 | 6.017 | 4.726 | 0 |
