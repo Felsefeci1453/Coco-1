@@ -1,0 +1,25 @@
+# Candidate B — Balanced GQA
+
+**Draft only.** Llama-style dense decoder, 18 layers, width 2048, 16 query heads and 8 KV heads, head dimension 128, SwiGLU width 5632. RMSNorm pre-normalization, RoPE, no projection biases, untied embeddings, 32K vocabulary, 4096 context.
+
+## Count
+
+| Component | Formula | Parameters |
+|---|---:|---:|
+| Token embedding | 32,000 × 2,048 | 65,536,000 |
+| Q projection | 18 × 2,048² | 75,497,472 |
+| K projection | 18 × 2,048 × 1,024 | 37,748,736 |
+| V projection | 18 × 2,048 × 1,024 | 37,748,736 |
+| Attention output | 18 × 2,048² | 75,497,472 |
+| SwiGLU gate/up/down | 18 × 3 × 2,048 × 5,632 | 622,854,144 |
+| Layer RMSNorm scales | 18 × 2 × 2,048 | 73,728 |
+| Final RMSNorm scale | 2,048 | 2,048 |
+| LM head (untied) | 32,000 × 2,048 | 65,536,000 |
+| Position/RoPE, biases, other | none trainable | 0 |
+| **Total** |  | **980,494,336** |
+
+All parameters are unique and physically represented. Each KV head is shared by two query heads. This is standard GQA shape, with no custom attention variant.
+
+## Assessment
+
+The raw FP16/BF16 KV payload is 288 MiB per sequence at 4096 tokens; theoretical INT8 payload is 144 MiB before scales or alignment. This saves 43.75% versus Candidate A while adding two decoder blocks and leaving roughly 0.98B parameters. The likely engineering trade is moderate: train-time implementation and reference parity must handle grouped KV heads correctly. No quality, training throughput, or inference speed was measured.

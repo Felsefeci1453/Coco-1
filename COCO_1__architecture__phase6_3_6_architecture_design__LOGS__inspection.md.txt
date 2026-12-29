@@ -1,0 +1,14 @@
+# Inspection log — Phase 6.3.6
+
+- Inspected the project root, architecture and compatibility docs, tokenizer candidate/config files, Phase 6.3.5 output, storage forecast, and the local llama.cpp Git object for the exact pinned commit.
+- Phase 6.3.5 inventory says no language-model Transformer implementation, authentic model config, trainer, parameter counter, or weights exist. The desktop provider is simulated application plumbing, not a model.
+- Project docs and shard pipeline explicitly say model training is not currently implemented; Kaggle was not connected or run.
+- The 150B-token, ~1B-parameter, 32K vocabulary, and 4096 context values are project targets from the request, not measured or frozen implementation settings.
+- Existing candidate tokenizer configs remain separate; this proposal does not select one or set special-token IDs.
+- No prior phase output was changed. No model training, software installation, model download, or benchmark was run.
+- Local snapshot: Windows x64, AMD Ryzen 5 5500 (6 cores/12 logical processors), AMD Radeon RX 7600 (reported by WMI; memory was not reported), physical RAM value omitted because the WMI field was unavailable in this session. This is a local machine snapshot, not Kaggle hardware evidence.
+- Kaggle runtime/hardware, quota, accelerator, and current availability could not be verified from this local session; therefore no Kaggle capacity claim is made.
+
+## Pinned source checks
+
+`git cat-file` resolved `7b923e60af99239b876f33c192b736623ab573cf` in the existing llama.cpp object database. At that commit the GGUF architecture registry maps `MODEL_ARCH.LLAMA` to `llama`; Llama runtime code includes RMSNorm, RoPE attention, grouped KV-head handling and gated FFN tensor paths. Phase 6.3.5 records converter dispatch and loader behavior. The draft uses only standard Llama-like dense components, but this is source-level mapping evidence—not a conversion, tensor parity, GGUF, or runtime test.

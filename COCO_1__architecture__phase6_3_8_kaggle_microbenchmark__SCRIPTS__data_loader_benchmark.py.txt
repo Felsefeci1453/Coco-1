@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Read-only local benchmark for already-present Phase 6.3.3 training shards.
+
+It does not copy, upload, modify, or use evaluation files. Run only where the
+approved training shard files already exist. Kaggle execution is intentionally
+not automatic because project-data upload was not authorized.
+"""
+import argparse, csv, hashlib, json, time
+from pathlib import Path
+
+def sha(path):
+    h=hashlib.sha256()
+    with path.open('rb') as f:
+        for b in iter(lambda:f.read(4*1024*1024), b''): h.update(b)
+    return h.hexdigest()
+
+def main():
+    p=argparse.ArgumentParser(); p.add_argument('candidate_dir', type=Path); p.add_argument('--out', type=Path, default=Path('DATA_LOADER_RESULTS.csv')); a=p.parse_args()
+    root=a.candidate_dir.resolve(); manifests=sorted(root.glob('*.manifest.json'))
+    if not manifests: raise SystemExit('No shard manifests found in candidate directory')
+    rows=[]
+    for mf in manifests:
+        meta=json.loads(mf.read_text(encoding='utf-8'))
+        if meta.get('split') != 'train': raise SystemExit(f'Refusing non-training shard manifest: {mf.name}')
+        if meta.get('vocabulary_size',meta.get('vocab_size')) not in (None,32000): raise SystemExit(f'Unexpected vocabulary metadata: {mf.name}')
+        blob_name=meta.get('token_file') or meta.get('filename') or meta.get('data_file') or meta.get('shard_file')
+        if not blob_name:
+            candidates=list(root.glob(mf.stem.replace('.manifest','')+'*.u16le'))
+            if len(candidates)!=1: raise SystemExit(f'Cannot resolve data file for {mf.name}; inspect manifest format')
+            blob=candidates[0]
+        else: blob=(root/blob_name).resolve()
+        if root not in blob.parents: raise SystemExit('Shard path escapes authorized input directory')
+        if not blob.is_file(): raise SystemExit(f'Missing shard file: {blob.name}')
+        expected=meta.get('token_file_sha256') or meta.get('sha256') or meta.get('data_sha256')
+        t0=time.perf_counter(); digest=sha(blob); elapsed=time.perf_counter()-t0
+        size=blob.stat().st_size
+        if size%2: raise SystemExit(f'Invalid uint16 little-endian byte length: {blob.name}')
+        if expected and digest.lower()!=expected.lower(): raise SystemExit(f'SHA256 mismatch: {blob.name}')
+        toks=size//2
+        index_name=meta.get('index_file'); index_path=(root/index_name).resolve() if index_name else None
+        if index_path:
+            if root not in index_path.parents or not index_path.is_file(): raise SystemExit('Index path missing or escapes authorized input directory')
+            index_digest=sha(index_path); index_expected=meta.get('index_file_sha256')
+            if index_expected and index_digest.lower()!=index_expected.lower(): raise SystemExit(f'Index SHA256 mismatch: {index_path.name}')
+        rows.append({'file':blob.name,'split':'train','bytes_read':size,'tokens_read':toks,'sha256':digest,'sha256_verified':bool(expected),'index_file':index_path.name if index_path else None,'index_sha256_verified':bool(index_path and meta.get('index_file_sha256')),'read_seconds':elapsed,'tokens_per_second':toks/elapsed if elapsed else None,'status':'ok'})
+    a.out.parent.mkdir(parents=True,exist_ok=True)
+    with a.out.open('w',newline='',encoding='utf-8') as f:
+        w=csv.DictWriter(f,fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+    print(f'Read-only validation complete: {len(rows)} train shard(s). No evaluation data accessed.')
+if __name__=='__main__': main()

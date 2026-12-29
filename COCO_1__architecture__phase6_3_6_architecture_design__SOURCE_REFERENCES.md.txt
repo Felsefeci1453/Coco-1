@@ -1,0 +1,27 @@
+# Evidence and provenance
+
+## Repository evidence
+
+- `tokenizer/phase6_3_5_architecture_export_gate/ARCHITECTURE_STATUS.md`: no language-model implementation, config, trainer, parameter calculator, or weights found in the prior full-project inspection.
+- `tokenizer/phase6_3_5_architecture_export_gate/LLAMA_CPP_COMPATIBILITY.md` and `SOURCE_REFERENCES.md`: pinned llama.cpp revision, converter/runtime/vocabulary findings, and explicit evidence limitations.
+- `tokenizer/phase6_3_5_architecture_export_gate/CONFIGS/architecture_inventory.json`: planning targets and missing architecture fields.
+- `storage/phase6_3_3_shard_pipeline_validation/REPORT.md` and `SHARD_READER_DESIGN.md`: local pilot scope and no Kaggle session/throughput test.
+- `storage/phase6_3_2_storage_pilot/STORAGE_FORECAST.md`: corpus pilot is single-release and heavily Tatoeba-weighted, not a representative 150B training corpus.
+
+## Exact source revision inspected
+
+Existing Git object in `tokenizer/phase6_3_extended_evaluation/TOOLS/llama.cpp`: `7b923e60af99239b876f33c192b736623ab573cf`.
+
+Pinned paths and check:
+
+- `conversion/__init__.py`: `LlamaForCausalLM` converter registration.
+- `conversion/llama.py`: Llama converter.
+- `conversion/base.py`: common HF hparam mapping including KV-head count.
+- `gguf-py/gguf/constants.py`: `MODEL_ARCH.LLAMA` metadata and tensor set.
+- `src/models/llama.cpp`: Llama runtime graph and separate KV-head count.
+
+These are source-level observations from the local pinned Git object. This proposal did not run the converter, produce GGUF, compile llama.cpp, or load a COCO model.
+
+## Formula provenance
+
+Parameter counts are direct tensor-shape arithmetic documented in `PARAMETER_COUNTING.py`. KV cache assumes K and V tensors for every layer, batch 1, full 4096-token context, dense cache, and payload only. The training FLOP approximation `6ND` and 16-byte optimizer bundle assumptions are stated explicitly in `TRAINING_MEMORY_ESTIMATES.md`; neither is a measured result.

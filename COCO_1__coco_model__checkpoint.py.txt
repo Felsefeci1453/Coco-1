@@ -1,0 +1,23 @@
+"""Local COCO checkpoint format. Load only checkpoints from trusted sources."""
+from pathlib import Path
+
+import torch
+
+from .config import CocoConfig
+from .model import CocoForCausalLM
+
+
+def save_checkpoint(model: CocoForCausalLM, path):
+    torch.save({"format_version": 1, "config": model.config.to_dict(),
+                "state_dict": model.state_dict()}, Path(path))
+
+
+def load_checkpoint(path, device="cpu"):
+    data = torch.load(Path(path), map_location="cpu", weights_only=True)
+    if data["format_version"] != 1:
+        raise ValueError("Unsupported checkpoint format")
+    config = CocoConfig(**data["config"])
+    dtype = data["state_dict"]["embed_tokens.weight"].dtype
+    model = CocoForCausalLM(config).to(device=device, dtype=dtype)
+    model.load_state_dict(data["state_dict"], strict=True)
+    return model

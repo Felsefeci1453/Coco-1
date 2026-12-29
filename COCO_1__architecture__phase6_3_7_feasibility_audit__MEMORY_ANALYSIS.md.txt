@@ -1,0 +1,27 @@
+# Training memory analysis
+
+All values below are payload arithmetic or explicitly labeled lower bounds. They are not a validated GPU fit estimate.
+
+## Parameter-related payload
+
+| Candidate | Parameters | FP16/BF16 weights (2 B/param) | FP32 weights (4 B/param) | Q8 raw 1 B/param | Q5 raw 5/8 B/param | Q4 raw 1/2 B/param |
+|---|---:|---:|---:|---:|---:|---:|
+| A | 940,640,256 | 1.75 GiB | 3.50 GiB | 0.88 GiB | 0.55 GiB | 0.44 GiB |
+| B | 980,494,336 | 1.83 GiB | 3.65 GiB | 0.91 GiB | 0.57 GiB | 0.46 GiB |
+| C | 907,102,208 | 1.69 GiB | 3.38 GiB | 0.84 GiB | 0.53 GiB | 0.42 GiB |
+
+Quantized rows are idealized raw payload and exclude block scales, alignment, metadata, and runtime workspace. They are not training precision recommendations.
+
+## Training-state assumptions
+
+For a common mixed-precision AdamW planning bundle: 2 bytes/parameter low-precision model weights + 2 bytes low-precision gradients + 4 bytes FP32 master weights + 8 bytes for two FP32 Adam moments = 16 bytes/parameter. That gives approximately A 14.01 GiB, B 14.60 GiB, C 13.51 GiB for those listed tensors alone. If gradients are FP32, add another 2 bytes/parameter. Frameworks differ in state placement, sharding, and precision, so this is an assumption rather than a framework measurement. Adam moments alone are 8 bytes/parameter. A resumable checkpoint containing 2-byte model weights, 4-byte master weights, and two 4-byte moments is 14 bytes/parameter before metadata; checkpoint policy may differ.
+
+## Activations, cache, and other memory
+
+One saved residual-sized BF16/FP16 tensor per layer is `batch × sequence × layers × hidden_size × 2` bytes. At batch 1 and sequence 4096 this lower-bound illustrative tensor is A 256 MiB, B 288 MiB, C 320 MiB. A real training peak can be much larger due to Q/K/V, MLP intermediates, attention workspaces, backward buffers, and allocator behavior. Gradient checkpointing trades compute for reduced saved activations; exact savings depend on checkpoint granularity. Gradient accumulation changes optimizer batch without necessarily raising activation peak when microbatch shape stays fixed.
+
+The `KV_CACHE_ESTIMATES.csv` table is primarily an inference-style full-context K+V cache payload estimate. During training, attention activations and kernel workspaces make a single cache number insufficient.
+
+For uint16 token IDs, a simple loader queue payload estimate is `workers × prefetch_batches × microbatch × sequence × 2 bytes`. This excludes Python objects, decoded text, shard/page cache, pinned copies, and staging buffers. Temporary workspace cannot be responsibly quantified without a chosen framework, kernels, precision, and measured peak-memory profile.
+
+Distributed training can shard parameters, gradients, and optimizer state, but adds communication buffers and may alter throughput. No distributed strategy or GPU memory capacity was validated. Consequently, no “fits on GPU” claim is made.

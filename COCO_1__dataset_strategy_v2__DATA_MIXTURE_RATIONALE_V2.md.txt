@@ -1,0 +1,9 @@
+# Turkish-first mixture proposal
+
+Status: proposed for planning, pending human approval. This version supersedes the earlier proposal for planning only. The Phase 2 files remain unchanged.
+
+The six exclusive content categories allocate 40% to natural Turkish, 10% to Turkish knowledge, 15% to programming, 12% to mathematics, 15% to science and 8% to English, other languages and translation. The 150B budget counts training exposures, including any repeats. It does not establish the size of an available unique corpus.
+
+Compared with Phase 2, natural Turkish rises from 35% to 40%, programming from 8% to 15%, mathematics from 7% to 12% and science from 10% to 15%. The old overall language allocation and the new domain allocation are different dimensions. The two explicitly Turkish categories total 50%, and Turkish material in technical domains can raise the overall Turkish language share. Do not interpret 50% as a measured corpus language share.
+
+The design prioritizes fluent Turkish and useful technical knowledge. Prefer reliable prose, verified explanations and well-licensed code over repetitive or low-quality volume. The mixture does not guarantee reasoning capability. Evaluate quality and language coverage with held-out data before approving large-scale acquisition.

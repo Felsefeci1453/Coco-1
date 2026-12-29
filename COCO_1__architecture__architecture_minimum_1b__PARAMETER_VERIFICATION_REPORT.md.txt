@@ -1,0 +1,15 @@
+# Parameter verification
+
+The exact counts describe the specified bias-free Llama-style tensor layout. Let H be hidden width, F feed-forward width, L layer count, Q query heads, K KV heads, D head width and V vocabulary size.
+
+- Input embedding has V × H parameters.
+- Attention has L × (2 × H × Q × D + 2 × H × K × D) parameters.
+- SwiGLU has 3 × L × H × F parameters.
+- RMSNorm has (2 × L + 1) × H parameters.
+- Untied output head has V × H parameters. A tied head adds zero unique parameters.
+
+The verification script enumerates tensor shapes, compares the sum with the closed-form formula and the earlier independent Phase 6.3.6 counter, and rejects totals below the minimum. All three arithmetic checks passed. The CSV records each component and the exact totals.
+
+PyTorch is absent from the current environment. Instantiated-model verification is pending. The script supports `--meta` to construct the Hugging Face Llama models on the meta device in an environment with PyTorch and Transformers already installed. It checks unique trainable parameter counts against the arithmetic. No dependency installation was performed.
+
+Run `python architecture/architecture_minimum_1b/verify_parameters.py` from the project root. When the required libraries are available, append `--meta` to perform implementation verification. This regenerates the comparison CSV in this directory and records whether meta verification ran. Architecture freeze requires human approval.

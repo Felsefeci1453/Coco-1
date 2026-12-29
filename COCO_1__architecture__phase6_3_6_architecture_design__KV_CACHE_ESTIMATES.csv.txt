@@ -1,0 +1,7 @@
+candidate,batch_size,context_tokens,layers,kv_heads,head_dim,cache_dtype,bytes_per_element,payload_bytes,payload_MiB,assumption
+A_maximum_compatibility,1,4096,16,16,128,FP16/BF16,2,536870912,512.0,"K and V, dense full-context cache; excludes allocator/alignment overhead"
+A_maximum_compatibility,1,4096,16,16,128,INT8 theoretical,1,268435456,256.0,raw 8-bit K and V payload only; scale/zero-point metadata and kernel support excluded
+B_balanced_gqa,1,4096,18,8,128,FP16/BF16,2,301989888,288.0,"K and V, dense full-context cache; excludes allocator/alignment overhead"
+B_balanced_gqa,1,4096,18,8,128,INT8 theoretical,1,150994944,144.0,raw 8-bit K and V payload only; scale/zero-point metadata and kernel support excluded
+C_local_inference_gqa4,1,4096,20,4,128,FP16/BF16,2,167772160,160.0,"K and V, dense full-context cache; excludes allocator/alignment overhead"
+C_local_inference_gqa4,1,4096,20,4,128,INT8 theoretical,1,83886080,80.0,raw 8-bit K and V payload only; scale/zero-point metadata and kernel support excluded

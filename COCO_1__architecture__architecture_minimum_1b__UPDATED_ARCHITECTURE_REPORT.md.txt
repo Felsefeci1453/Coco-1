@@ -1,0 +1,25 @@
+# COCO-1 minimum-1B architecture review
+
+All three proposed dense decoder-only language backbones exceed 1,000,000,000 unique trainable parameters under the specified tensor contract. Vision parameters are excluded. The previous B had 980,494,336 parameters and falls below the new minimum.
+
+## Recommendation
+
+Prefer B1 for the first implementation review. Its 1,008,805,888 parameters clear the minimum by 8,805,888 while limiting training-state and inference costs. B2 adds depth and capacity at a higher memory and compute cost. B3 adds further capacity and requires substantially more compute. Parameter count and depth alone cannot establish reasoning quality or Turkish performance. Evaluate these with controlled training and held-out tasks after approval of a separate experiment.
+
+## Hardware and memory
+
+FP16 and BF16 weights each use two bytes per parameter. The raw weight payloads are approximately 1.88, 2.06 and 2.31 GiB for B1/B2/B3. FP32 doubles these values. The CSV includes an illustrative mixed-precision AdamW budget of 16 bytes per parameter (2-byte weights, 2-byte gradients, 4-byte master weights and 8-byte moments). It gives approximately 15.03, 16.49 and 18.45 GiB before activations, logits, temporary buffers and allocator overhead. Actual optimizer storage and gradient precision can differ.
+
+At batch size 1 and 4,096 tokens, FP16/BF16 full K/V payloads are 288, 320 and 352 MiB respectively. Each pair of query heads shares one KV head. Compared with MHA at the same dimensions, GQA halves KV payload and reduces K/V projection parameters. It does not halve all attention compute. Cache grows linearly with batch and context. Prefill attention arithmetic grows approximately quadratically with sequence length.
+
+The known local Ryzen 5 5500, 16 GB RAM and RX 7600 system is a constrained training environment. Training-state payload alone leaves insufficient or minimal headroom for activations on a 16 GB host. GPU memory availability, driver support and precision support require backend-specific validation. No CUDA assumption is made. Local CPU inference may be feasible with sufficient free RAM, while latency remains unmeasured. GPU offload and BF16 execution require verified backend support.
+
+For inference, quantized 8-bit or 4-bit weights can reduce storage. Ideal raw payload is 1 or 0.5 byte per parameter before scales, metadata and higher-precision tensors. Quantization quality, runtime support and cache precision require testing. No quantized model was produced. Training compute scales approximately with parameter count and training tokens using the rough 6ND rule. Relative to B1, B2 and B3 have about 9.7% and 22.8% more parameters. Attention and implementation overhead can change realized costs.
+
+## Vision integration
+
+The language backbone independently satisfies the minimum. A future vision encoder is an additional component with parameter count determined by its selected architecture. A single bias-free linear projector from vision width E to language width 2,048 would add E × 2,048 parameters. A two-layer projector with intermediate width P would add E × P + P × 2,048 parameters before biases. Neither encoder nor projector has been selected or counted toward the minimum. Visual tokens consume context and KV cache. Alignment training and modality evaluation remain separate work.
+
+## Status
+
+No training or GPU benchmark was run. No tokenizer or prior architecture artifact was modified. Human approval and instantiated-model verification remain pending.

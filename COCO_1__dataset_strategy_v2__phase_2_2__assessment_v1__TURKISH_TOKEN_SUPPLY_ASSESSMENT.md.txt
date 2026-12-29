@@ -1,0 +1,22 @@
+# Türkçe token arzı değerlendirmesi
+
+## Ölçülen kapsam
+
+Bu pilotta 36.407 Türkçe token elde edildi. 32.655 token çeviri dışı Türkçe belgelerden, 3.752 token Tatoeba çiftlerinin Türkçe tarafından geldi. Bunlar temizlenmiş pilot ölçümleridir ve eğitim için onaylı arz anlamına gelmez. Belge düzeyinde hak incelemesi beklediğinden onaylı arz 0 tokendır.
+
+En yararlı açıklayıcı örnekler Türkçe Vikipedi bilim ve matematik sayfalarıdır. Formüllerin metne çevrilmesi ve şekil açıklamaları kaliteyi sınırlayabilir. Wikikitap Python bölümleri eğitim dili sunar. Vikikaynak üç farklı eser sağladı ancak tek yazara bağlıdır. Edebiyat için farklı dönem ve yazarlar gereklidir.
+
+Doğal konuşma açığı kapanmadı. Yerel OASST1 kayıtları kamusal görev odaklı konuşmalardır. 30 tam eşleşme, 6 kısa kayıt ve 1 inceleme/sentetik durum reddi görüldü. Bu veri gündelik konuşmanın yerini tutmaz. Gerçek insan konuşmaları için katılımcı rızası ve yeniden kullanım koşulları doğrulanmalıdır.
+
+## Lisans ve izinler
+
+- [Wikimedia kullanım koşulları](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use) ve [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) atıf ve paylaşım koşulları içerir. Revizyon bağlantıları saklandı. Eser, baskı, alıntı ve kod istisnaları ayrıca kontrol edilmelidir. Kamu malı statüsü tüm metinlere varsayılmadı.
+- [OASST1 veri kartı](https://huggingface.co/datasets/OpenAssistant/oasst1) Apache 2.0 bildirir. [Lisans metni](https://www.apache.org/licenses/LICENSE-2.0) ve varsa bildirimler korunmalıdır. Katılımcı gizliliği ve belge kökeni incelemesi bekler.
+- [Tatoeba indirme koşulları](https://tatoeba.org/en/downloads) dışa aktarımlar için CC BY 2.0 FR, bazı cümleler için CC0 bildirir. [Kullanım koşulları](https://tatoeba.org/en/terms_of_use) ve cümle katkıcı bağlantıları dikkate alınmalıdır. Çeviri zincirlerinin hakları ayrıca değerlendirilmelidir.
+- [Real-TurnTurk](https://huggingface.co/datasets/tugrulbayrak/Real-TurnTurk) veri kartı Apache 2.0 bildirir. Gerçek konuşmalarda katılımcı rızası ve kişisel veri kapsamı bu pilotta doğrulanmadığından yeni kayıt indirilmedi ve onaylı arza eklenmedi.
+
+Açık lisansların genel kullanım izinleri koşulludur. Belirli belgelerin model eğitiminde kullanılmasına ilişkin bağımsız hukuki onay verilmedi. Ticari kullanım ve yeniden dağıtım için sicildeki koşullar ile yerel mevzuat ayrıca incelenmelidir.
+
+## 150B hedefi
+
+150B tüketim hedefi için bu küçük, seçilmiş örneklemden toplam mevcut Türkçe arzı hesaplanamaz. Kaynak çeşitliliği, tek yazar ve kaynak yoğunluğu, lisans doğrulaması, belge bazlı izinler, gizlilik ve kopya oranları başlıca belirsizliklerdir. Tekrar kullanma, benzersiz veri arzını artırmaz. Ön karışım değiştirilmedi.

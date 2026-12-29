@@ -1,0 +1,6 @@
+{
+  "status": "not_run_no_kaggle_session",
+  "local_probe": "not_run_no_cuda_gpu",
+  "reason": "The local Windows probe found no CUDA GPU and PyTorch is not installed. No Kaggle session was connected or executed.",
+  "results": []
+}

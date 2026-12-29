@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+"""Temporary full-shape COCO candidate training microbenchmark for Kaggle.
+
+Only random token IDs are used. Weights and AdamW state live in memory and are
+discarded on process exit. Requires the PyTorch already provided by Kaggle.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import gc
+import json
+import os
+import platform
+import random
+import shutil
+import subprocess
+import sys
+import time
+import traceback
+from pathlib import Path
+
+CONFIGS = {
+    "A": dict(name="A", layers=16, hidden=2048, q_heads=16, kv_heads=16, head_dim=128, ffn=5504),
+    "B": dict(name="B", layers=18, hidden=2048, q_heads=16, kv_heads=8, head_dim=128, ffn=5632),
+    "C": dict(name="C", layers=20, hidden=2048, q_heads=16, kv_heads=4, head_dim=128, ffn=4608),
+}
+VOCAB, ROPE_THETA = 32000, 10000.0
+EXPECTED = {"A": 940_640_256, "B": 980_494_336, "C": 907_102_208}
+
+
+def parameter_count(c: dict) -> int:
+    h, f, l, qh, kh, d = c["hidden"], c["ffn"], c["layers"], c["q_heads"], c["kv_heads"], c["head_dim"]
+    assert h == qh * d and qh % kh == 0
+    # Untied embeddings + lm_head, Q/K/V/O, SwiGLU gate/up/down and 2 RMSNorms/layer + final RMSNorm.
+    return VOCAB * h * 2 + l * (h*h + h*kh*d + h*kh*d + h*h + 3*h*f + 2*h) + h
+
+
+def environment() -> dict:
+    result = {"status": "captured_on_execution", "platform": platform.platform(),
+              "python": sys.version, "cpu": platform.processor(), "cpu_count": os.cpu_count(),
+              "kaggle_kernel_run_type": os.environ.get("KAGGLE_KERNEL_RUN_TYPE"),
+              "kaggle_compute_type": os.environ.get("KAGGLE_COMPUTE_TYPE"),
+              "quota_or_session_limit": "not exposed reliably to this process; verify in Kaggle UI"}
+    for p in ("/proc/meminfo",):
+        if Path(p).exists():
+            for line in Path(p).read_text(errors="replace").splitlines():
+                if line.startswith(("MemTotal:", "MemAvailable:")):
+                    result[line.split(":", 1)[0]] = line.split(":", 1)[1].strip()
+    for p in ("/kaggle/working", "/kaggle/temp", "/tmp"):
+        if Path(p).exists():
+            u = shutil.disk_usage(p)
+            result.setdefault("storage", {})[p] = {"total_bytes": u.total, "free_bytes": u.free}
+    try:
+        q = subprocess.run(["nvidia-smi", "--query-gpu=index,name,memory.total,driver_version",
+                            "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=10)
+        result["nvidia_smi_query"] = q.stdout.strip() or None
+        result["nvidia_smi_error"] = q.stderr.strip() or None
+    except Exception as e:
+        result["nvidia_smi_error"] = str(e)
+    try:
+        import torch
+        result["torch_version"] = torch.__version__
+        result["cuda_build_version"] = torch.version.cuda
+        result["cuda_available"] = torch.cuda.is_available()
+        result["gpu_count"] = torch.cuda.device_count() if torch.cuda.is_available() else 0
+        result["gpus"] = []
+        if torch.cuda.is_available():
+            for i in range(torch.cuda.device_count()):
+                prop = torch.cuda.get_device_properties(i)
+                result["gpus"].append({"index": i, "name": prop.name,
+                                       "total_vram_bytes": prop.total_memory,
+                                       "compute_capability": f"{prop.major}.{prop.minor}",
+                                       "bf16_reported_supported": bool(torch.cuda.is_bf16_supported())})
+    except Exception as e:
+        result["torch_error"] = str(e)
+    return result
+
+
+def make_model_class(torch):
+    import torch.nn as nn
+    import torch.nn.functional as F
+    from torch.utils.checkpoint import checkpoint
+
+    class RMSNorm(nn.Module):
+        def __init__(self, dim):
+            super().__init__(); self.weight = nn.Parameter(torch.ones(dim)); self.eps = 1e-5
+        def forward(self, x):
+            y = x.float() * torch.rsqrt(x.float().pow(2).mean(-1, keepdim=True) + self.eps)
+            return y.to(x.dtype) * self.weight
+
+    def rotate_half(x):
+        x1, x2 = x.chunk(2, dim=-1)
+        return torch.cat((-x2, x1), dim=-1)
+
+    class Block(nn.Module):
+        def __init__(self, c, rope_cos, rope_sin, backend, enable_gqa):
+            super().__init__()
+            h, khd = c["hidden"], c["kv_heads"] * c["head_dim"]
+            self.qh, self.kh, self.d = c["q_heads"], c["kv_heads"], c["head_dim"]
+            self.attn_norm, self.ffn_norm = RMSNorm(h), RMSNorm(h)
+            self.q_proj, self.k_proj = nn.Linear(h, h, bias=False), nn.Linear(h, khd, bias=False)
+            self.v_proj, self.o_proj = nn.Linear(h, khd, bias=False), nn.Linear(h, h, bias=False)
+            self.gate_proj, self.up_proj, self.down_proj = (nn.Linear(h, c["ffn"], bias=False),
+                                                            nn.Linear(h, c["ffn"], bias=False),
+                                                            nn.Linear(c["ffn"], h, bias=False))
+            self.register_buffer("rope_cos", rope_cos, persistent=False)
+            self.register_buffer("rope_sin", rope_sin, persistent=False)
+            self.backend, self.enable_gqa = backend, enable_gqa
+
+        def forward(self, x):
+            b, s, h = x.shape
+            z = self.attn_norm(x)
+            q = self.q_proj(z).view(b, s, self.qh, self.d).transpose(1, 2)
+            k = self.k_proj(z).view(b, s, self.kh, self.d).transpose(1, 2)
+            v = self.v_proj(z).view(b, s, self.kh, self.d).transpose(1, 2)
+            cos, sin = self.rope_cos[:s].to(q.dtype)[None, None], self.rope_sin[:s].to(q.dtype)[None, None]
+            q, k = q * cos + rotate_half(q) * sin, k * cos + rotate_half(k) * sin
+            if self.kh != self.qh and not self.enable_gqa:
+                rep = self.qh // self.kh
+                k, v = k.repeat_interleave(rep, dim=1), v.repeat_interleave(rep, dim=1)
+            if self.backend is None:
+                a = F.scaled_dot_product_attention(q, k, v, is_causal=True,
+                                                   enable_gqa=(self.enable_gqa and self.kh != self.qh))
+            else:
+                from torch.nn.attention import sdpa_kernel
+                with sdpa_kernel(self.backend):
+                    a = F.scaled_dot_product_attention(q, k, v, is_causal=True,
+                                                       enable_gqa=(self.enable_gqa and self.kh != self.qh))
+            a = a.transpose(1, 2).contiguous().view(b, s, h)
+            x = x + self.o_proj(a)
+            z = self.ffn_norm(x)
+            return x + self.down_proj(F.silu(self.gate_proj(z)) * self.up_proj(z))
+
+    class CandidateModel(nn.Module):
+        def __init__(self, c, max_context, dtype, backend, enable_gqa):
+            super().__init__(); h, d = c["hidden"], c["head_dim"]
+            self.embed_tokens = nn.Embedding(VOCAB, h)
+            inv = 1.0 / (ROPE_THETA ** (torch.arange(0, d, 2, dtype=torch.float32) / d))
+            pos = torch.arange(max_context, dtype=torch.float32)
+            phase = torch.outer(pos, inv)
+            cos, sin = torch.cat((phase, phase), -1).cos(), torch.cat((phase, phase), -1).sin()
+            self.layers = nn.ModuleList([Block(c, cos, sin, backend, enable_gqa) for _ in range(c["layers"])])
+            self.norm, self.lm_head = RMSNorm(h), nn.Linear(h, VOCAB, bias=False)
+            self.gradient_checkpointing = False
+            self.apply(self._init_weights)
+        @staticmethod
+        def _init_weights(m):
+            if isinstance(m, nn.Linear): nn.init.normal_(m.weight, mean=0.0, std=0.02)
+            elif isinstance(m, nn.Embedding): nn.init.normal_(m.weight, mean=0.0, std=0.02)
+        def forward(self, ids):
+            x = self.embed_tokens(ids)
+            for layer in self.layers:
+                x = checkpoint(layer, x, use_reentrant=False) if self.gradient_checkpointing and self.training else layer(x)
+            return self.lm_head(self.norm(x))
+    return CandidateModel
+
+
+def choose_backend(torch, dtype, device):
+    """Choose one SDPA backend once, then require it for all candidate shapes."""
+    if device.type != "cuda": return None, "PyTorch SDPA math/CPU path"
+    try:
+        from torch.nn.attention import SDPBackend, sdpa_kernel
+        choices = [SDPBackend.FLASH_ATTENTION, SDPBackend.EFFICIENT_ATTENTION, SDPBackend.MATH]
+        q = torch.randn(1, 16, 64, 128, dtype=dtype, device=device)
+        k = torch.randn(1, 4, 64, 128, dtype=dtype, device=device)
+        v = torch.randn_like(k)
+        for choice in choices:
+            try:
+                with sdpa_kernel(choice):
+                    torch.nn.functional.scaled_dot_product_attention(q, k, v, is_causal=True, enable_gqa=True)
+                torch.cuda.synchronize(device)
+                return choice, f"torch SDPA forced {choice}; GQA enable_gqa probe passed"
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return None, "torch SDPA default backend; GQA will use explicit KV repeat if enable_gqa probe fails"
+
+
+def host_rss_bytes() -> int | None:
+    try:
+        pages = int(Path("/proc/self/statm").read_text().split()[1])
+        return pages * os.sysconf("SC_PAGE_SIZE")
+    except Exception:
+        return None
+
+
+def run(args) -> int:
+    import torch
+    import torch.nn.functional as F
+    if not torch.cuda.is_available():
+        raise RuntimeError("CUDA GPU was not detected; benchmark requires actual Kaggle GPU execution")
+    out = Path(args.output_dir); out.mkdir(parents=True, exist_ok=True)
+    env = environment(); (out / "GPU_ENVIRONMENT.json").write_text(json.dumps(env, indent=2) + "\n")
+    if env.get("gpu_count", 0) < 1: raise RuntimeError("No CUDA GPU detected")
+    torch.manual_seed(args.seed); random.seed(args.seed)
+    device = torch.device("cuda:0")
+    precisions = [torch.float16]
+    if bool(torch.cuda.is_bf16_supported()):
+        precisions.append(torch.bfloat16)
+    precision_names = {torch.float16: "fp16", torch.bfloat16: "bf16"}
+    backend, backend_name = choose_backend(torch, precisions[0], device)
+    # Explicitly probe whether the installed SDPA accepts GQA; otherwise replicate K/V.
+    enable_gqa = False
+    try:
+        q = torch.zeros(1, 16, 8, 128, dtype=precisions[0], device=device)
+        k = torch.zeros(1, 4, 8, 128, dtype=precisions[0], device=device)
+        torch.nn.functional.scaled_dot_product_attention(q, k, k, is_causal=True, enable_gqa=True)
+        enable_gqa = True
+    except (TypeError, RuntimeError):
+        enable_gqa = False
+    rows, memory_rows = [], []
+    start_all = time.monotonic()
+    deadline = start_all + args.time_budget_minutes * 60
+    candidate_names = [x for x in ("A", "B", "C") if x in args.candidates]
+    for candidate in candidate_names:
+        c = CONFIGS[candidate]
+        assert parameter_count(c) == EXPECTED[candidate], (candidate, parameter_count(c))
+        for precision in precisions:
+            for checkpointing in (False, True):
+                for context in (1024, 2048, 4096):
+                    for batch in (1, 2, 4):
+                        if time.monotonic() >= deadline:
+                            rows.append({"candidate": candidate, "status": "not_run_time_budget", "context": context,
+                                         "batch_per_gpu": batch, "precision": precision_names[precision],
+                                         "checkpointing": checkpointing})
+                            continue
+                        row = {"candidate": candidate, "parameters": EXPECTED[candidate], "context": context,
+                               "batch_per_gpu": batch, "global_batch": batch, "precision": precision_names[precision],
+                               "checkpointing": checkpointing, "attention_backend": backend_name,
+                               "gqa_native_sdpa": enable_gqa, "warmup_steps": args.warmup_steps,
+                               "steps_per_window": args.steps, "repeat_windows": args.repeats,
+                               "status": "started"}
+                        model = optimizer = None
+                        try:
+                            model_cls = make_model_class(torch)
+                            model = model_cls(c, context, precision, backend, enable_gqa).to(device=device, dtype=precision)
+                            model.gradient_checkpointing = checkpointing
+                            optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=0.0)
+                            windows, peak_alloc, peak_reserved, rss = [], [], [], []
+                            for repeat in range(args.repeats):
+                                for step in range(args.warmup_steps):
+                                    ids = torch.randint(VOCAB, (batch, context + 1), device=device, dtype=torch.long)
+                                    optimizer.zero_grad(set_to_none=True)
+                                    logits = model(ids[:, :-1]); loss = F.cross_entropy(logits.reshape(-1, VOCAB), ids[:, 1:].reshape(-1))
+                                    loss.backward(); optimizer.step()
+                                torch.cuda.synchronize(device)
+                                torch.cuda.reset_peak_memory_stats(device)
+                                times = []
+                                for step in range(args.steps):
+                                    ids = torch.randint(VOCAB, (batch, context + 1), device=device, dtype=torch.long)
+                                    optimizer.zero_grad(set_to_none=True)
+                                    torch.cuda.synchronize(device); t0 = time.perf_counter()
+                                    logits = model(ids[:, :-1]); loss = F.cross_entropy(logits.reshape(-1, VOCAB), ids[:, 1:].reshape(-1))
+                                    loss.backward(); optimizer.step()
+                                    torch.cuda.synchronize(device); times.append(time.perf_counter() - t0)
+                                windows.append({"median_step_seconds": sorted(times)[len(times)//2],
+                                                "mean_step_seconds": sum(times)/len(times),
+                                                "tokens_per_second": batch * context / (sum(times)/len(times))})
+                                peak_alloc.append(torch.cuda.max_memory_allocated(device))
+                                peak_reserved.append(torch.cuda.max_memory_reserved(device))
+                                rss.append(host_rss_bytes())
+                            med_latency = sorted(w["median_step_seconds"] for w in windows)[len(windows)//2]
+                            avg_latency = sum(w["mean_step_seconds"] for w in windows)/len(windows)
+                            tps = batch * context / avg_latency
+                            row.update({"status": "ok", "median_step_latency_seconds": med_latency,
+                                        "mean_step_latency_seconds": avg_latency, "tokens_per_second": tps,
+                                        "median_window_tokens_per_second": sorted(w["tokens_per_second"] for w in windows)[len(windows)//2],
+                                        "peak_allocated_vram_bytes": max(peak_alloc),
+                                        "peak_reserved_vram_bytes": max(peak_reserved),
+                                        "peak_host_rss_bytes": max(x for x in rss if x is not None) if any(x is not None for x in rss) else None,
+                                        "window_results": windows, "estimated_headroom_bytes": env["gpus"][0]["total_vram_bytes"] - max(peak_reserved)})
+                            memory_rows.append({k: row.get(k) for k in ("candidate", "context", "batch_per_gpu", "precision", "checkpointing", "peak_allocated_vram_bytes", "peak_reserved_vram_bytes", "peak_host_rss_bytes", "estimated_headroom_bytes", "status")})
+                        except torch.cuda.OutOfMemoryError as e:
+                            row.update({"status": "oom", "error": str(e)[:1000]})
+                            memory_rows.append({k: row.get(k) for k in ("candidate", "context", "batch_per_gpu", "precision", "checkpointing", "peak_allocated_vram_bytes", "peak_reserved_vram_bytes", "peak_host_rss_bytes", "estimated_headroom_bytes", "status")})
+                            torch.cuda.empty_cache()
+                        except Exception as e:
+                            row.update({"status": "error", "error": repr(e), "traceback": traceback.format_exc()[-3000:]})
+                        rows.append(row)
+                        del optimizer, model
+                        gc.collect(); torch.cuda.empty_cache()
+    write_json_csv(out, rows, memory_rows)
+    return 0
+
+
+def write_json_csv(out: Path, rows: list[dict], memory_rows: list[dict]) -> None:
+    (out / "RESULTS.json").write_text(json.dumps({"status": "completed_with_per_config_results", "results": rows}, indent=2) + "\n")
+    for filename, records in (("RESULTS.csv", rows), ("MEMORY_RESULTS.csv", memory_rows)):
+        keys = sorted({k for r in records for k in r if k != "window_results" and k != "traceback"})
+        with (out / filename).open("w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=keys); w.writeheader()
+            for r in records: w.writerow({k: json.dumps(v) if isinstance(v, (list, dict)) else v for k, v in r.items() if k in keys})
+    duration = []
+    for r in rows:
+        if r.get("status") != "ok": continue
+        for target in (5e9, 10e9, 20e9, 50e9, 100e9, 150e9):
+            for hours in (10, 20, 30, 60, 168):
+                eff = r["tokens_per_second"] * hours * 3600 * (1-r.get("interruption_fraction", 0)) * (1-r.get("overhead_fraction", 0))
+                duration.append({"candidate": r["candidate"], "context": r["context"], "batch_per_gpu": r["batch_per_gpu"],
+                                 "precision": r["precision"], "tokens_per_second_measured": r["tokens_per_second"],
+                                 "target_tokens": int(target), "available_gpu_hours_per_week": hours,
+                                 "projected_weeks": target/eff, "status": "projection_from_measured_single_gpu_tps",
+                                 "interruption_fraction": 0, "overhead_fraction": 0})
+    keys = list(duration[0]) if duration else ["candidate", "target_tokens", "available_gpu_hours_per_week", "tokens_per_second_measured", "projected_weeks", "status"]
+    with (out / "TRAINING_DURATION_ESTIMATES.csv").open("w", newline="", encoding="utf-8") as f:
+        w=csv.DictWriter(f, fieldnames=keys); w.writeheader(); w.writerows(duration)
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--output-dir", default="/kaggle/working/phase6_3_8_results")
+    p.add_argument("--candidates", nargs="+", choices=("A","B","C"), default=("A","B","C"))
+    p.add_argument("--warmup-steps", type=int, default=2); p.add_argument("--steps", type=int, default=5)
+    p.add_argument("--repeats", type=int, default=3); p.add_argument("--seed", type=int, default=638)
+    p.add_argument("--time-budget-minutes", type=float, default=90)
+    a=p.parse_args()
+    if min(a.warmup_steps, a.steps, a.repeats) < 1 or a.time_budget_minutes <= 0: p.error("steps/repeats/time budget must be positive")
+    env=environment(); Path(a.output_dir).mkdir(parents=True,exist_ok=True)
+    (Path(a.output_dir)/"GPU_ENVIRONMENT.json").write_text(json.dumps(env,indent=2)+"\n")
+    if not env.get("cuda_available"):
+        print("GPU environment captured; no CUDA GPU found, so no benchmark rows were fabricated.")
+        (Path(a.output_dir)/"RESULTS.json").write_text(json.dumps({"status":"not_run_no_cuda_gpu","results":[]},indent=2)+"\n")
+        return 2
+    return run(a)
+
+if __name__ == "__main__": raise SystemExit(main())

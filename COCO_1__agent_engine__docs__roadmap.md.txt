@@ -1,0 +1,9 @@
+# Development roadmap
+
+1. Evaluate a real local model and its chat template on small planning examples. Measure CPU memory and latency.
+2. Add semantic result checks and test recovery across worker restarts. Define retention and backup behavior for task history.
+3. Complete the outstanding permission and security work with an appropriate specialist before connecting real file, command, web or system operations.
+4. Integrate the chat view with the eventual application and test the full task lifecycle.
+5. Evaluate a representative workload before enabling persistent background startup.
+
+The current demonstration has no real-world tool adapters or automatic startup. Its tests cover local execution behavior and persistence only.

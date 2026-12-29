@@ -1,0 +1,82 @@
+candidate,batch_size,context_tokens,dtype,bytes_per_element,payload_bytes,payload_MiB,status
+A_maximum_compatibility,1,2048,FP16,2,268435456,256.000000,payload estimate
+A_maximum_compatibility,1,2048,BF16,2,268435456,256.000000,payload estimate
+A_maximum_compatibility,1,2048,INT8_theoretical,1,134217728,128.000000,runtime support unverified
+A_maximum_compatibility,1,4096,FP16,2,536870912,512.000000,payload estimate
+A_maximum_compatibility,1,4096,BF16,2,536870912,512.000000,payload estimate
+A_maximum_compatibility,1,4096,INT8_theoretical,1,268435456,256.000000,runtime support unverified
+A_maximum_compatibility,1,8192,FP16,2,1073741824,1024.000000,payload estimate
+A_maximum_compatibility,1,8192,BF16,2,1073741824,1024.000000,payload estimate
+A_maximum_compatibility,1,8192,INT8_theoretical,1,536870912,512.000000,runtime support unverified
+A_maximum_compatibility,2,2048,FP16,2,536870912,512.000000,payload estimate
+A_maximum_compatibility,2,2048,BF16,2,536870912,512.000000,payload estimate
+A_maximum_compatibility,2,2048,INT8_theoretical,1,268435456,256.000000,runtime support unverified
+A_maximum_compatibility,2,4096,FP16,2,1073741824,1024.000000,payload estimate
+A_maximum_compatibility,2,4096,BF16,2,1073741824,1024.000000,payload estimate
+A_maximum_compatibility,2,4096,INT8_theoretical,1,536870912,512.000000,runtime support unverified
+A_maximum_compatibility,2,8192,FP16,2,2147483648,2048.000000,payload estimate
+A_maximum_compatibility,2,8192,BF16,2,2147483648,2048.000000,payload estimate
+A_maximum_compatibility,2,8192,INT8_theoretical,1,1073741824,1024.000000,runtime support unverified
+A_maximum_compatibility,4,2048,FP16,2,1073741824,1024.000000,payload estimate
+A_maximum_compatibility,4,2048,BF16,2,1073741824,1024.000000,payload estimate
+A_maximum_compatibility,4,2048,INT8_theoretical,1,536870912,512.000000,runtime support unverified
+A_maximum_compatibility,4,4096,FP16,2,2147483648,2048.000000,payload estimate
+A_maximum_compatibility,4,4096,BF16,2,2147483648,2048.000000,payload estimate
+A_maximum_compatibility,4,4096,INT8_theoretical,1,1073741824,1024.000000,runtime support unverified
+A_maximum_compatibility,4,8192,FP16,2,4294967296,4096.000000,payload estimate
+A_maximum_compatibility,4,8192,BF16,2,4294967296,4096.000000,payload estimate
+A_maximum_compatibility,4,8192,INT8_theoretical,1,2147483648,2048.000000,runtime support unverified
+B_balanced_gqa,1,2048,FP16,2,150994944,144.000000,payload estimate
+B_balanced_gqa,1,2048,BF16,2,150994944,144.000000,payload estimate
+B_balanced_gqa,1,2048,INT8_theoretical,1,75497472,72.000000,runtime support unverified
+B_balanced_gqa,1,4096,FP16,2,301989888,288.000000,payload estimate
+B_balanced_gqa,1,4096,BF16,2,301989888,288.000000,payload estimate
+B_balanced_gqa,1,4096,INT8_theoretical,1,150994944,144.000000,runtime support unverified
+B_balanced_gqa,1,8192,FP16,2,603979776,576.000000,payload estimate
+B_balanced_gqa,1,8192,BF16,2,603979776,576.000000,payload estimate
+B_balanced_gqa,1,8192,INT8_theoretical,1,301989888,288.000000,runtime support unverified
+B_balanced_gqa,2,2048,FP16,2,301989888,288.000000,payload estimate
+B_balanced_gqa,2,2048,BF16,2,301989888,288.000000,payload estimate
+B_balanced_gqa,2,2048,INT8_theoretical,1,150994944,144.000000,runtime support unverified
+B_balanced_gqa,2,4096,FP16,2,603979776,576.000000,payload estimate
+B_balanced_gqa,2,4096,BF16,2,603979776,576.000000,payload estimate
+B_balanced_gqa,2,4096,INT8_theoretical,1,301989888,288.000000,runtime support unverified
+B_balanced_gqa,2,8192,FP16,2,1207959552,1152.000000,payload estimate
+B_balanced_gqa,2,8192,BF16,2,1207959552,1152.000000,payload estimate
+B_balanced_gqa,2,8192,INT8_theoretical,1,603979776,576.000000,runtime support unverified
+B_balanced_gqa,4,2048,FP16,2,603979776,576.000000,payload estimate
+B_balanced_gqa,4,2048,BF16,2,603979776,576.000000,payload estimate
+B_balanced_gqa,4,2048,INT8_theoretical,1,301989888,288.000000,runtime support unverified
+B_balanced_gqa,4,4096,FP16,2,1207959552,1152.000000,payload estimate
+B_balanced_gqa,4,4096,BF16,2,1207959552,1152.000000,payload estimate
+B_balanced_gqa,4,4096,INT8_theoretical,1,603979776,576.000000,runtime support unverified
+B_balanced_gqa,4,8192,FP16,2,2415919104,2304.000000,payload estimate
+B_balanced_gqa,4,8192,BF16,2,2415919104,2304.000000,payload estimate
+B_balanced_gqa,4,8192,INT8_theoretical,1,1207959552,1152.000000,runtime support unverified
+C_local_inference_gqa4,1,2048,FP16,2,83886080,80.000000,payload estimate
+C_local_inference_gqa4,1,2048,BF16,2,83886080,80.000000,payload estimate
+C_local_inference_gqa4,1,2048,INT8_theoretical,1,41943040,40.000000,runtime support unverified
+C_local_inference_gqa4,1,4096,FP16,2,167772160,160.000000,payload estimate
+C_local_inference_gqa4,1,4096,BF16,2,167772160,160.000000,payload estimate
+C_local_inference_gqa4,1,4096,INT8_theoretical,1,83886080,80.000000,runtime support unverified
+C_local_inference_gqa4,1,8192,FP16,2,335544320,320.000000,payload estimate
+C_local_inference_gqa4,1,8192,BF16,2,335544320,320.000000,payload estimate
+C_local_inference_gqa4,1,8192,INT8_theoretical,1,167772160,160.000000,runtime support unverified
+C_local_inference_gqa4,2,2048,FP16,2,167772160,160.000000,payload estimate
+C_local_inference_gqa4,2,2048,BF16,2,167772160,160.000000,payload estimate
+C_local_inference_gqa4,2,2048,INT8_theoretical,1,83886080,80.000000,runtime support unverified
+C_local_inference_gqa4,2,4096,FP16,2,335544320,320.000000,payload estimate
+C_local_inference_gqa4,2,4096,BF16,2,335544320,320.000000,payload estimate
+C_local_inference_gqa4,2,4096,INT8_theoretical,1,167772160,160.000000,runtime support unverified
+C_local_inference_gqa4,2,8192,FP16,2,671088640,640.000000,payload estimate
+C_local_inference_gqa4,2,8192,BF16,2,671088640,640.000000,payload estimate
+C_local_inference_gqa4,2,8192,INT8_theoretical,1,335544320,320.000000,runtime support unverified
+C_local_inference_gqa4,4,2048,FP16,2,335544320,320.000000,payload estimate
+C_local_inference_gqa4,4,2048,BF16,2,335544320,320.000000,payload estimate
+C_local_inference_gqa4,4,2048,INT8_theoretical,1,167772160,160.000000,runtime support unverified
+C_local_inference_gqa4,4,4096,FP16,2,671088640,640.000000,payload estimate
+C_local_inference_gqa4,4,4096,BF16,2,671088640,640.000000,payload estimate
+C_local_inference_gqa4,4,4096,INT8_theoretical,1,335544320,320.000000,runtime support unverified
+C_local_inference_gqa4,4,8192,FP16,2,1342177280,1280.000000,payload estimate
+C_local_inference_gqa4,4,8192,BF16,2,1342177280,1280.000000,payload estimate
+C_local_inference_gqa4,4,8192,INT8_theoretical,1,671088640,640.000000,runtime support unverified

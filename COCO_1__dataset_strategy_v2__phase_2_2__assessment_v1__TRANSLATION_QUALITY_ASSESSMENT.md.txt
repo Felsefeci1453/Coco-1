@@ -1,0 +1,11 @@
+# Türkçe–İngilizce çeviri kalitesi
+
+Tatoeba dışa aktarımındaki doğrudan bağlantılardan sabit tohumla 500 çift seçildi. 27 çift önceki veriyle cümle kimliği örtüşmesi nedeniyle çıkarıldı. 473 çift ve 8.339 birleşik token kaldı. Bu cümleler profesyonel çeviri garantisi taşımaz. Bağlantı, anlamsal doğruluğun kanıtı değildir.
+
+## Ön inceleme
+
+Kalan çiftlerden 2202 tohumu ile 30 örnek seçildi. İki dilde anlam ve akıcılık için asistan tarafından ön inceleme yapıldı. 26 çift genel anlam açısından kabul edilebilir, 4 çift zaman/kip veya doğallık açısından inceleme gerektiriyor. İnceleme bağımsız ana dil uzmanı değerlendirmesi değildir ve tüm korpusa genellenemez.
+
+İnceleme işaretleri: 4032665:3909588 (Türkçe söz dizimi), 5112722:5112284 (doğallık), 3954947:2313719 (geçmiş zaman ile koşul farkı), 2572205:2245752 (duygu nüansı). Kimlikler Tatoeba cümle bağlantılarında kullanılabilir.
+
+Doğrudan bağlantılar ve örneklerin çoğunda anlam uyumu olumlu bir başlangıçtır. Kalite büyük ölçekli eğitim için yeterli kabul edilmedi. Daha geniş, tabakalı ve iki dilli insan incelemesi ile hizalama ve kaynak haklarının doğrulanması gerekir.

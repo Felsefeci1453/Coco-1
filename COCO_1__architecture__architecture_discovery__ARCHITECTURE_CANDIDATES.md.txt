@@ -1,0 +1,31 @@
+# Architecture candidates
+
+All candidates are dense causal decoder-only designs with 32,000 tokens, hidden width 2,048, 16 query heads of width 128, bias-free projections, pre-RMSNorm, SwiGLU, RoPE with theta 10,000, and a proposed 4,096-token context. RMSNorm epsilon is 1e-5. SwiGLU uses SiLU on the gate projection. These settings are proposals. RoPE scaling is disabled in the baseline.
+
+| Candidate | Layers | KV heads | FFN width | Embeddings | Parameters | FP16 KV at 4,096 |
+|---|---:|---:|---:|---|---:|---:|
+| A MHA | 16 | 16 | 5,504 | Untied | 940,640,256 | 512 MiB |
+| B GQA | 18 | 8 | 5,632 | Untied | 980,494,336 | 288 MiB |
+| C compact cache | 20 | 4 | 5,888 | Tied | 998,852,608 | 160 MiB |
+
+A provides an MHA control with one KV head per query head. B shares each KV head across two query heads, reducing cache payload while retaining more KV heads than C. C shares each KV head across four query heads, adds depth and ties the output matrix to the embedding matrix. The changes confound a direct attribution of quality differences to GQA alone. No quality or throughput ranking has been measured.
+
+## Counts
+
+Let H be hidden width, F the FFN width, L the layer count, Q and K the query and KV head counts, D the head width, and V the vocabulary size. Embedding parameters equal V × H. Attention equals L × (H × Q × D + 2 × H × K × D + Q × D × H). SwiGLU equals 3 × L × H × F. Norms equal (2 × L + 1) × H. An untied output head adds V × H parameters. A tied head shares the embedding matrix. The CSV gives exact integer totals under these assumptions.
+
+## Memory and sequence constraints
+
+FP16 weight payloads are approximately 1.75, 1.83 and 1.86 GiB for A, B and C. Full KV payload for batch B and length S equals 2 × L × B × S × K × D × bytes per element. Cache figures exclude allocation overhead and workspaces. At 2,048 tokens the table values halve. At 8,192 they double, subject to positional and runtime validation. Dense attention arithmetic grows approximately quadratically with sequence length during prefill, while KV payload grows linearly. Memory-efficient attention can avoid materializing full attention matrices.
+
+An illustrative mixed-precision AdamW budget of 16 bytes per unique parameter gives roughly 14.02, 14.61 and 14.88 GiB before activations, temporary buffers and allocator overhead. Actual optimizer implementations and precision choices vary. Training also retains activations across layers, and logits can consume substantial memory. Gradient checkpointing trades recomputation for memory. These estimates cannot establish that training fits on the local machine.
+
+Local inference on the reported Ryzen 5 5500, 16 GB RAM and RX 7600 requires checking available memory, supported backends and actual runtime behavior. CPU inference and quantized weights are possible deployment paths to evaluate. GPU offload support and speed depend on the installed runtime and drivers. No hardware throughput was measured.
+
+## Context and vision
+
+Start evaluation at 4,096 tokens. Consider 2,048 for lower memory and 8,192 after testing RoPE behavior, training data length and long-context quality. Future vision integration can use a separate vision encoder and a learned projector into the decoder embedding space. Visual tokens consume context and cache; encoder size, image resolution, token budget, alignment training and projector parameters remain separate design decisions.
+
+## Recommendation
+
+Prefer B for the next correctness and feasibility review. It is close to 1B and reduces theoretical KV payload by 44% versus A at equal context and batch size. Keep A as an MHA control and C as a low-cache alternative. This recommendation rests on structural trade-offs. Human approval is required before freezing an architecture or starting training.

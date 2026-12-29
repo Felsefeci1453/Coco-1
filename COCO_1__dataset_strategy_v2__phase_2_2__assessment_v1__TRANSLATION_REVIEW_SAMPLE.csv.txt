@@ -1,0 +1,31 @@
+﻿doc_id,preliminary_review,note
+tatoeba:6290573:6272609,acceptable,Genel anlam uyumu
+tatoeba:4590532:1579459,acceptable,Genel anlam uyumu
+tatoeba:4762065:4497996,acceptable,Genel anlam uyumu
+tatoeba:6884537:6432693,acceptable,Genel anlam uyumu
+tatoeba:1114113:681311,acceptable,Genel anlam uyumu
+tatoeba:5112722:5112284,review,Doğallık
+tatoeba:5787879:1682237,acceptable,Genel anlam uyumu
+tatoeba:2077877:1280399,acceptable,Genel anlam uyumu
+tatoeba:6038925:6038057,acceptable,Genel anlam uyumu
+tatoeba:4032665:3909588,review,Türkçe söz dizimi
+tatoeba:3996213:2997003,acceptable,Genel anlam uyumu
+tatoeba:2670219:2635128,acceptable,Genel anlam uyumu
+tatoeba:3642911:3642910,acceptable,Genel anlam uyumu
+tatoeba:4525242:4495211,acceptable,Genel anlam uyumu
+tatoeba:4237590:3202702,acceptable,Genel anlam uyumu
+tatoeba:7669760:6349213,acceptable,Genel anlam uyumu
+tatoeba:2572205:2245752,review,Duygu nüansı
+tatoeba:3688817:2361612,acceptable,Genel anlam uyumu
+tatoeba:3954947:2313719,review,Zaman ve kip farkı
+tatoeba:3923173:3923170,acceptable,Genel anlam uyumu
+tatoeba:5874548:5849067,acceptable,Genel anlam uyumu
+tatoeba:1705795:1228334,acceptable,Genel anlam uyumu
+tatoeba:4257602:3200410,acceptable,Genel anlam uyumu
+tatoeba:8791412:2549268,acceptable,Genel anlam uyumu
+tatoeba:3977794:3818110,acceptable,Genel anlam uyumu
+tatoeba:1714884:1028989,acceptable,Genel anlam uyumu
+tatoeba:4934433:4922067,acceptable,Genel anlam uyumu
+tatoeba:5929155:5901319,acceptable,Genel anlam uyumu
+tatoeba:6292238:6272179,acceptable,Genel anlam uyumu
+tatoeba:6465265:6435473,acceptable,Genel anlam uyumu

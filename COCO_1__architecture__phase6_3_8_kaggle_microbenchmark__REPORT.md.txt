@@ -1,0 +1,36 @@
+# COCO-1 Phase 6.3.8 — Kaggle GPU microbenchmark
+
+## Current outcome
+
+This package is prepared, but **no Kaggle GPU benchmark has been run**. No throughput, memory, or duration measurements are claimed. This Windows environment has no installed PyTorch, no Kaggle CLI, and no connected Kaggle execution session. Kaggle account quota and accelerator availability could not be inspected. `GPU_ENVIRONMENT.json` and the result tables therefore contain pending/not-run states, not estimates masquerading as measurements.
+
+The benchmark uses deterministic synthetic token IDs for compute measurements. It does not load project corpora, save weights, create checkpoints, or train a model for any useful objective. The separate read-only data-loader script is supplied for a future run where approved Phase 6.3.3 training shards are already present. No corpus was uploaded or inspected by this package.
+
+## Architecture candidates and reference
+
+Phase 6.3.6 contains three architecture proposals but no executable transformer/trainer. The included Python code is a benchmark-only reference implementation of the proposals’ stated dimensions and components: decoder blocks, RMSNorm, RoPE, grouped-query causal attention, SwiGLU, untied input/output embeddings, and AdamW. Its formula checks the proposal parameter totals (A 940,640,256; B 980,494,336; C 907,102,208). This arithmetic check does not establish equivalence to an absent production implementation.
+
+## Run status and coverage
+
+- Environment: local Windows inspection only; actual Kaggle runtime unknown.
+- Candidate implementation: reference implementation, not production model code.
+- Hardware benchmark: not run.
+- Data-loader-on-Kaggle benchmark: not run; no shard upload was authorized.
+- Multi-GPU scaling/communication: not implemented or measured in this package.
+- Precision/backend support, OOM behavior, throughput, memory, and duration: pending actual run.
+- Architecture or tokenizer selection: none.
+
+The script attempts FP16 and adds BF16 only when the executing PyTorch/CUDA environment reports it supported. It records the attention backend selection and uses CUDA synchronization around timed windows. Configurations beyond the time budget are marked not-run. OOM and other errors are retained as per-configuration outcomes.
+
+## Files
+
+- `COCO_1_PHASE_6_3_8_MICROBENCHMARK.ipynb`: synthetic compute benchmark instructions and runner.
+- `SCRIPTS/kaggle_microbenchmark.py`: standalone GPU benchmark.
+- `SCRIPTS/data_loader_benchmark.py`: optional read-only training-shard integrity/read-speed check; no evaluation split accepted.
+- `CONFIGS/`: copies of Phase 6.3.6 candidate proposals.
+- `BENCHMARK_DESIGN.md`, `KAGGLE_SETUP.md`: procedure and limitations.
+- `RESULTS.*`, `MEMORY_RESULTS.csv`, `TRAINING_DURATION_ESTIMATES.csv`: explicit pending states until a real run.
+
+## Next step
+
+Review the benchmark-only model mapping and run the notebook manually in an authorized Kaggle session with a GPU. Download only the result bundle. Review the measured evidence before making any architecture or tokenizer decision.

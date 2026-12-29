@@ -1,0 +1,44 @@
+# COCO-1 Phase 6.3.7 — Feasibility and compute audit
+
+## Scope and decision status
+
+This is a source-and-arithmetic audit of the three exploratory Phase 6.3.6 configurations. The original files were copied unchanged into `CONFIGS/`. No architecture or tokenizer is selected here. No model was trained, converted, loaded, or benchmarked. Kaggle availability, quota, and throughput were not verified.
+
+## Findings
+
+| Candidate | Independently counted parameters | KV heads | KV payload, B1 × 4096 × FP16/BF16 | 150B-token 6ND estimate |
+|---|---:|---:|---:|---:|
+| A — maximum compatibility | 940,640,256 | 16 | 512 MiB | 846.576 exaFLOP |
+| B — balanced GQA | 980,494,336 | 8 | 288 MiB | 882.445 exaFLOP |
+| C — GQA-4 | 907,102,208 | 4 | 160 MiB | 816.392 exaFLOP |
+
+All three parameter totals match Phase 6.3.6. The audit re-derived embedding, attention, MLP, RMSNorm, and output-head tensors from each config. These counts assume untied input/output embeddings and no biases, as configured. Detailed arithmetic is in `PARAMETER_BREAKDOWN.csv` and `LOGS/parameter_audit.json`.
+
+KV values are dense K+V payload only. They exclude allocator rounding, cache metadata, temporary buffers, and runtime bookkeeping. INT8 rows are raw theoretical payload only; implementation support and quantization metadata are unverified. FP16 and BF16 have the same byte count.
+
+The compute estimates use `6 × parameter_count × tokens`. They are comparative planning estimates, not measured device work. This approximation omits or simplifies attention-length effects, activation recomputation, padding, optimizer/update work, input pipeline stalls, and implementation overhead. It does not demonstrate that a training setup fits or can attain any throughput.
+
+## Training-time and deployment feasibility
+
+At the user-described local target (Ryzen 5 5500, RX 7600, 16 GB RAM), no candidate inference benchmark, available VRAM reading, or deployment test was conducted. Weight payload sizes alone are not full process memory. The 150B-token scenarios are hypothetical and omit multi-GPU scaling losses. See the dedicated memory, inference, and calculator reports.
+
+No measured tokens/sec, currently available Kaggle GPU configuration, or weekly quota was found in the reviewed project evidence. Therefore none of the timing scenarios is a forecast or completion date.
+
+## llama.cpp source evidence
+
+The local Git object for the exact requested pin `7b923e60af99239b876f33c192b736623ab573cf` exists. Source inspection shows a Llama converter registration, Llama architecture metadata, a mapping for `num_key_value_heads`, and runtime graph code with separate query/KV head counts, RoPE, and RMSNorm. That is evidence of relevant implementation paths only. It is not evidence that these exact configs convert, that their tensors match converter expectations, or that a resulting GGUF loads or runs. No GGUF or runtime operation was performed. Full classification and file references are in `LLAMA_CPP_SOURCE_AUDIT.md`.
+
+## Provisional recommendation
+
+Phase 6.3.6 provisionally preferred B. This audit finds B costs about 4.2% more parameters and estimated 6ND compute than A, while halving A's KV payload at the same batch/context/dtype. C has the smallest KV payload and parameter count, with more layers and the lowest estimated compute, but these structural metrics do not establish quality, throughput, or compatibility. B remains a discussion candidate only; no final recommendation can be validated without training-system memory/throughput measurements and model-quality evaluation.
+
+## Verification performed
+
+- `PARAMETER_AUDIT.py`: passed; 3 candidate totals matched prior reported totals; emitted 36 component rows and 81 KV rows.
+- `TRAINING_TIME_CALCULATOR.py`: syntax and sample CLI run passed; values are illustrative only.
+- Config JSON parsing and SHA-256 manifest generation: performed for copied configs and deliverables.
+- No model tests, tokenizer tests, conversion, inference, or training were run because none is part of this source/arithmetic audit.
+
+## Approval gate
+
+This package ends at Phase 6.3.7. Human review is still required before architecture finalization, tokenizer selection, or pretraining.

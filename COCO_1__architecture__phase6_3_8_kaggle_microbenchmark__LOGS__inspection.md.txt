@@ -1,0 +1,9 @@
+# Inspection log
+
+- Phase 6.3.6 has JSON architecture proposals for A/B/C and parameter-budget documentation.
+- Phase 6.3.5 architecture status identifies that transformer/trainer code and model weights do not exist.
+- Phase 6.3.7 is an arithmetic/feasibility audit, not a runtime measurement.
+- Local Windows Python inspection found neither `torch` nor `kaggle`; no Kaggle command was available.
+- No Kaggle session, GPU result, quota, or throughput evidence was available to this run.
+- Phase 6.3.3 training shards exist locally. They were not read or uploaded for this benchmark.
+- Desktop and tokenizer source files were not modified.

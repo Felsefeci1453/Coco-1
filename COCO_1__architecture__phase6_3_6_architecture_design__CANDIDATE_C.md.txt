@@ -1,0 +1,25 @@
+# Candidate C — Local-inference-oriented GQA
+
+**Draft only.** Llama-style dense decoder, 20 layers, width 2048, 16 query heads and 4 KV heads, head dimension 128, SwiGLU width 4608. RMSNorm pre-normalization, RoPE, no projection biases, untied embeddings, 32K vocabulary, 4096 context.
+
+## Count
+
+| Component | Formula | Parameters |
+|---|---:|---:|
+| Token embedding | 32,000 × 2,048 | 65,536,000 |
+| Q projection | 20 × 2,048² | 83,886,080 |
+| K projection | 20 × 2,048 × 512 | 20,971,520 |
+| V projection | 20 × 2,048 × 512 | 20,971,520 |
+| Attention output | 20 × 2,048² | 83,886,080 |
+| SwiGLU gate/up/down | 20 × 3 × 2,048 × 4,608 | 566,231,040 |
+| Layer RMSNorm scales | 20 × 2 × 2,048 | 81,920 |
+| Final RMSNorm scale | 2,048 | 2,048 |
+| LM head (untied) | 32,000 × 2,048 | 65,536,000 |
+| Position/RoPE, biases, other | none trainable | 0 |
+| **Total** |  | **907,102,208** |
+
+All parameters are unique and physically represented. Each KV head is shared by four query heads.
+
+## Assessment
+
+Raw FP16/BF16 KV payload is 160 MiB per sequence at 4096 tokens; theoretical INT8 payload is 80 MiB before scales or alignment. This is 68.75% less FP16 cache payload than Candidate A. The trade is stronger KV sharing and deeper sequential execution. Lower cache size is a deterministic shape calculation, not proof of faster generation or unchanged quality. A trained ablation and exact converter/runtime test would be needed.

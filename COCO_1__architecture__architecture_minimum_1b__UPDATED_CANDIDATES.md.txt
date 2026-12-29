@@ -1,0 +1,15 @@
+# Updated candidates
+
+All candidates use 32,000 vocabulary entries, hidden width 2,048, 16 query heads, 8 KV heads, head width 128, bias-free projections and untied input/output weights. They use pre-RMSNorm with epsilon 1e-5, RoPE theta 10,000 without scaling, and SwiGLU with SiLU gating. The proposed context is 4,096 tokens. These are design settings pending approval.
+
+| Candidate | Layers | FFN width | Unique trainable parameters | Margin above minimum |
+|---|---:|---:|---:|---:|
+| B1 efficient | 18 | 5,888 | 1,008,805,888 | 8,805,888 |
+| B2 balanced | 20 | 5,888 | 1,106,331,648 | 106,331,648 |
+| B3 capacity | 22 | 6,144 | 1,238,460,416 | 238,460,416 |
+
+B1 increases the previous B's FFN width by 256, adding 28,311,552 trainable parameters. B2 adds two layers to B1. B3 adds two more layers and widens the FFN. Every added parameter participates in the language model. The output head remains untied in all three designs.
+
+B1 favors training feasibility and inference cost. B2 provides additional depth for a moderate increase in memory and compute. B3 has the most capacity and the highest cost. None has measured reasoning, multilingual or vision quality. A controlled evaluation would be needed to rank them on those outcomes.
+
+`UPDATED_MODEL_CONFIGS.json` stores shared fields under `common` and candidate-specific fields under `candidates`. Merge them to obtain a candidate's framework configuration. The outer status and minimum fields are audit metadata.

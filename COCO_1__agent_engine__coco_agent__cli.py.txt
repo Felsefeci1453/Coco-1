@@ -1,0 +1,68 @@
+"""Local demonstration CLI. Run with python -m coco_agent.cli."""
+import argparse
+import json
+import time
+from .chat import task_view
+from .engine import Engine
+from .store import Store
+from .tools import DemoPlanner, demo_registry
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--db", default="data/agent.sqlite")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("submit").add_argument("objective")
+    commands.add_parser("status").add_argument("task_id")
+    commands.add_parser("cancel").add_argument("task_id")
+    commands.add_parser("mark-interrupted").add_argument("task_id")
+    commands.add_parser("list")
+    work = commands.add_parser("work")
+    work.add_argument("--once", action="store_true")
+    memory = commands.add_parser("remember")
+    memory.add_argument("category", choices=["preference", "project", "reference", "conversation"])
+    memory.add_argument("content")
+    commands.add_parser("memories").add_argument("--query", default="")
+    edit = commands.add_parser("edit-memory")
+    edit.add_argument("memory_id")
+    edit.add_argument("version", type=int)
+    edit.add_argument("content")
+    commands.add_parser("delete-memory").add_argument("memory_id")
+    args = parser.parse_args()
+    store = Store(args.db)
+    try:
+        if args.command == "submit":
+            result = {"task_id": store.create_task(args.objective)}
+        elif args.command == "status":
+            result = task_view(store, args.task_id)
+        elif args.command == "cancel":
+            result = {"requested": store.cancel(args.task_id)}
+        elif args.command == "mark-interrupted":
+            result = {"marked": store.mark_interrupted(args.task_id)}
+        elif args.command == "list":
+            result = store.list_tasks()
+        elif args.command == "remember":
+            result = {"memory_id": store.remember(args.category, args.content)}
+        elif args.command == "memories":
+            result = store.memories(args.query)
+        elif args.command == "edit-memory":
+            store.edit_memory(args.memory_id, args.content, args.version)
+            result = {"updated": True}
+        elif args.command == "delete-memory":
+            result = {"deleted": store.delete_memory(args.memory_id)}
+        else:
+            engine = Engine(store, DemoPlanner(), demo_registry())
+            while True:
+                pending = [t for t in store.list_tasks() if t["status"] == "pending"]
+                for task in pending:
+                    engine.run(task["id"])
+                if args.once:
+                    return
+                time.sleep(1)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    finally:
+        store.close()
+
+
+if __name__ == "__main__":
+    main()

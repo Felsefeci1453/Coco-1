@@ -1,0 +1,44 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from coco_model.config import CocoConfig
+from coco_model.verify_parameters import EXPECTED, parameter_breakdown
+
+
+def test_b3_colocated_configuration():
+    path = Path(__file__).resolve().parents[1] / "b3_config.json"
+    assert CocoConfig(**json.loads(path.read_text(encoding="utf-8"))) == CocoConfig.b3()
+    assert CocoConfig.b3().max_position_embeddings == 32768
+    assert CocoConfig.b3() == CocoConfig()
+
+
+def test_config_serialization(tmp_path):
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(CocoConfig.b3().to_dict()), encoding="utf-8")
+    assert CocoConfig.from_json(path) == CocoConfig.b3()
+
+
+def test_b3_parameter_arithmetic():
+    counts = parameter_breakdown(CocoConfig.b3())
+    assert counts == {
+        "token_embeddings": 65_536_000,
+        "attention": 276_824_064,
+        "feed_forward": 830_472_192,
+        "normalization": 92_160,
+        "output_head": 65_536_000,
+    }
+    assert sum(counts.values()) == EXPECTED
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"num_key_value_heads": 3},
+    {"head_dim": 127},
+    {"hidden_size": 1024},
+    {"num_hidden_layers": 0},
+    {"pad_token_id": 32000},
+])
+def test_invalid_config(kwargs):
+    with pytest.raises(ValueError):
+        CocoConfig(**kwargs)

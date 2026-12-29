@@ -1,0 +1,24 @@
+# llama.cpp pinned-source audit
+
+## Scope
+
+Inspected the local Git object `7b923e60af99239b876f33c192b736623ab573cf` in `tokenizer/phase6_3_extended_evaluation/TOOLS/llama.cpp`. A source checkout existed. The inspection was read-only. It did not run a converter, build, model, or GGUF file.
+
+## Findings and classification
+
+| Check | Source evidence | Classification | Limit |
+|---|---|---|---|
+| HF architecture registration | `conversion/__init__.py:205` maps `LlamaForCausalLM` to `llama`. | Confirmed by source inspection | Does not validate a specific config or tensor set. |
+| Converter class/architecture | `conversion/llama.py:33-34` defines `LlamaModel` with `MODEL_ARCH.LLAMA`. | Confirmed by source inspection | No conversion was executed. |
+| KV head config mapping | `conversion/base.py:2031` reads `num_key_value_heads`/`n_kv_heads` and writes KV head count when present. | Confirmed by source inspection | No emitted metadata was checked. |
+| RoPE dimension | `conversion/llama.py:172-174` derives RoPE dimension from hidden size / attention heads and writes it. | Confirmed by source inspection | Runtime parity/config validity still require testing. |
+| GGUF architecture metadata/tensor naming | `gguf-py/gguf/constants.py:1660, 1884-1885, 3085, 7599` contains Llama architecture name and tensor mapping definitions. | Confirmed by source inspection | No file was emitted or inspected. |
+| Attention and GQA graph | `src/models/llama.cpp:141-144` builds Q/K/V using `n_head` and `n_head_kv`, then applies RoPE. | Confirmed by source inspection | Graph source does not establish successful model load or output. |
+| Normalization | `src/models/llama.cpp:132-134` creates attention normalization with RMS norm; converter maps Llama tensors. | Confirmed by source inspection | Exact tensor names/shapes remain unvalidated for these configs. |
+| Quantization types | `include/llama.h:121,126-127` declares Q4_0, Q8_0, Q5_0 file types. | Confirmed by source inspection | Declarations are not evidence of converting or running these candidates at those types. |
+| Candidate conversion/load/runtime | No config-specific converter or runtime run was performed. | Requires actual runtime testing | Need checkpoint, conversion, load test, and numerical/task checks. |
+| Candidate compatibility conclusion | Architecture shape resembles the Llama path and separate KV heads are represented in source. | Inferred but not tested | This is not a compatibility guarantee. |
+
+## Required next evidence
+
+After an architecture and actual weights are approved, run the pinned converter against the exact HF checkpoint, inspect produced GGUF metadata/tensor names, load it in a build from the same commit, test supported context and GQA behavior, compare outputs against the source framework, and verify each intended quantization. Until then, runtime compatibility remains unproven.

@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Hypothetical training-time calculator. No hardware is queried or benchmarked."""
+from __future__ import annotations
+
+import argparse
+
+
+def estimate(gpus: int, gpu_hours_per_week_per_gpu: float, tokens_per_second_per_gpu: float,
+             utilization: float, target_tokens: int) -> dict[str, float]:
+    if gpus <= 0 or gpu_hours_per_week_per_gpu <= 0 or tokens_per_second_per_gpu <= 0 or target_tokens <= 0:
+        raise ValueError("GPU count, hours, throughput, and target tokens must be positive")
+    if not 0 < utilization <= 1:
+        raise ValueError("utilization must be in the interval (0, 1]")
+    effective_tps_total = gpus * tokens_per_second_per_gpu * utilization
+    weekly_tokens = effective_tps_total * gpu_hours_per_week_per_gpu * 3600
+    active_hours_per_gpu = target_tokens / (tokens_per_second_per_gpu * utilization * 3600)
+    return {"effective_tokens_per_second_total": effective_tps_total,
+            "weekly_tokens": weekly_tokens,
+            "weeks": target_tokens / weekly_tokens,
+            "active_gpu_hours_total": active_hours_per_gpu * gpus,
+            "wall_clock_hours_if_continuous": target_tokens / effective_tps_total / 3600}
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--gpus", type=int, required=True, help="GPU count (linear scaling is assumed)")
+    p.add_argument("--gpu-hours-per-week-per-gpu", type=float, required=True)
+    p.add_argument("--tokens-per-second-per-gpu", type=float, required=True,
+                   help="measured throughput for the candidate, before utilization multiplier")
+    p.add_argument("--utilization", type=float, required=True, help="effective fraction from 0 exclusive to 1")
+    p.add_argument("--target-tokens", type=int, default=150_000_000_000)
+    a = p.parse_args()
+    result = estimate(a.gpus, a.gpu_hours_per_week_per_gpu, a.tokens_per_second_per_gpu,
+                      a.utilization, a.target_tokens)
+    for k, v in result.items():
+        print(f"{k}={v:.6f}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,134 @@
+"""Offline assessment of pilot_run_002. Does not download or modify source releases."""
+import csv
+import argparse
+import re
+import hashlib
+import json
+import time
+from collections import Counter, defaultdict
+from pathlib import Path
+from PILOT_RUNNER_2_2 import (BASE, HERE, TOKENIZER, TOKENIZER_SHA, sha, norm, grams,
+                             near, quality, fixtures, writecsv, jsonl, dump)
+
+def read_jsonl(path):
+    with path.open(encoding='utf-8') as f:
+        for line in f: yield json.loads(line)
+def readjson(path): return json.loads(path.read_text(encoding='utf-8'))
+def readcsv(path):
+    with path.open(encoding='utf-8-sig', newline='') as f: return list(csv.DictReader(f))
+
+RIGHTS = {
+    'tr_wikisource': ('CC BY-SA 4.0; page exceptions', 'conditional', 'revision authors and share-alike; verify edition and embedded quotations', 'public text; review names', 'generally allowed under applicable license conditions'),
+    'tr_wikibooks': ('CC BY-SA 4.0; page exceptions', 'conditional', 'revision authors and share-alike; check code separately', 'public text; review examples', 'generally allowed under applicable license conditions'),
+    'tr_science': ('CC BY-SA 4.0; page exceptions', 'conditional', 'revision authors and share-alike; check quotations', 'public text', 'generally allowed under applicable license conditions'),
+    'tr_math': ('CC BY-SA 4.0; page exceptions', 'conditional', 'revision authors and share-alike; check formulas and quotations', 'public text', 'generally allowed under applicable license conditions'),
+    'tr_programming': ('CC BY-SA 4.0; page exceptions', 'conditional', 'revision authors and share-alike; check code separately', 'public text', 'generally allowed under applicable license conditions'),
+    'oasst1_local': ('Apache 2.0, dataset card', 'conditional', 'retain license and notices; review contributor provenance', 'public instruction trees; PII and consent review needed', 'generally allowed under Apache 2.0; privacy review pending'),
+    'tatoeba': ('CC BY 2.0 FR, export; some CC0', 'conditional', 'credit each sentence contributor and link; retain license', 'public examples; screen identifiers', 'generally allowed under applicable license conditions'),
+}
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--run-dir', default='pilot_run_002')
+    ap.add_argument('--output', default='assessment_v1')
+    args = ap.parse_args()
+    if not re.fullmatch(r'pilot_run_\d{3}', args.run_dir) or not re.fullmatch(r'assessment_[A-Za-z0-9_]+', args.output):
+        raise SystemExit('Geçersiz dizin adı')
+    from tokenizers import Tokenizer
+    if sha(TOKENIZER.read_bytes()) != TOKENIZER_SHA: raise SystemExit('Tokenizer SHA256 uyuşmuyor')
+    tok = Tokenizer.from_file(str(TOKENIZER))
+    a, b = HERE/'pilot_run_001', HERE/args.run_dir
+    out = HERE/args.output; out.mkdir(exist_ok=False)
+    docs = list(read_jsonl(b/'documents.jsonl'))
+    # Index pilot shingles, then stream historical releases to detect high-overlap copies.
+    # This is exact Jaccard on 5-word sets, not approximate nearest-neighbour search.
+    gs = [grams(d['text']) for d in docs]
+    index = defaultdict(list)
+    for i, g in enumerate(gs):
+        for sh in g: index[sh].append(i)
+    hashes = defaultdict(list)
+    for i,d in enumerate(docs): hashes[sha(norm(d['text']).encode())].append(i)
+    excluded = {}
+    release = BASE/'tokenizer/phase6_1_3_targeted/release_v6'
+    paths = [release/n for n in ('train.jsonl','source_heldout.jsonl','source_heldout_strict.jsonl','tatoeba_in_domain.jsonl')]
+    paths += [HERE.parent/'pilot_run_002/documents.jsonl']
+    scanned = 0
+    for path in paths:
+        for old in read_jsonl(path):
+            text = old.get('text','')
+            if not text: continue
+            scanned += 1
+            h = sha(norm(text).encode())
+            for i in hashes.get(h, []): excluded.setdefault(i, ('baseline_exact', path.name))
+            g = grams(text)
+            overlap = Counter(i for sh in g for i in index.get(sh, ()))
+            for i, n in overlap.items():
+                if i in excluded or not gs[i]: continue
+                if n / (len(g) + len(gs[i]) - n) >= .85:
+                    excluded[i] = ('baseline_near', path.name)
+    retained = [d for i,d in enumerate(docs) if i not in excluded]
+    removed = [dict(source=docs[i]['source'], doc_id=docs[i]['doc_id'], reason=r, baseline=p)
+               for i,(r,p) in excluded.items()]
+    jsonl(out/'baseline_exclusions.jsonl', removed)
+    jsonl(out/'documents.jsonl', retained)
+    rejects = list(read_jsonl(b/'rejections.jsonl')) + removed
+    jsonl(out/'rejections.jsonl', rejects)
+    original = {r['source']:r for r in readcsv(b/'TURKISH_SOURCE_REGISTER.csv')}
+    # Count actual unique network response bodies across both runs, excluding cached copies.
+    raw = Counter(); snapshots = {}
+    for run in (a,b):
+        for item in readjson(run/'download_log.json'):
+            key = (item['source'], item['sha256'])
+            if key not in snapshots:
+                snapshots[key] = True; raw[item['source']] += item['bytes']
+    counts = Counter(); matrix = Counter(); side = Counter(); rows = []; measurements = []
+    for source, orig in original.items():
+        selected = [d for d in retained if d['source']==source]
+        t = time.perf_counter()
+        for d in selected:
+            text = d['text']
+            ids = tok.encode(text, add_special_tokens=False).ids
+            if len(ids) != d['token_count']: raise AssertionError(d['doc_id'])
+            grams(text); quality(text)
+            if source == 'tatoeba':
+                tr,en = text.split('\n',1)
+                side['translation_tr'] += len(tok.encode(tr,add_special_tokens=False).ids)
+                side['translation_en'] += len(tok.encode(en,add_special_tokens=False).ids)
+            matrix[d['language'],d['primary_domain']] += len(ids)
+            counts['tokens'] += len(ids)
+            measurements.append({k:v for k,v in d.items() if k!='text'})
+        elapsed = time.perf_counter()-t
+        license_id, status, attribution, privacy, commercial = RIGHTS[source]
+        rej = Counter(r['reason'] for r in rejects if r['source']==source)
+        collected = int(orig['collected']); extracted = int(orig['extracted'])
+        n = sum(d['token_count'] for d in selected)
+        rows.append(dict(source=source, official_url=(selected[0]['source_url'] if selected else
+            'https://huggingface.co/datasets/OpenAssistant/oasst1' if source=='oasst1_local' else ''),
+            license=license_id, license_status=status, training_rights='document-level sign-off pending',
+            attribution=attribution, redistribution='license conditions apply; review source exceptions',
+            commercial_use=commercial, privacy=privacy, approved_tokens=0, raw_download_bytes=raw[source],
+            collected=collected, extracted=extracted, rejected=sum(rej.values()), clean=len(selected),
+            unique_tokens=n, exact_removed=rej['exact_duplicate'], near_removed=rej['near_duplicate']+rej['baseline_near'],
+            baseline_exact_removed=rej['baseline_exact'], sentence_overlap=rej['baseline_sentence_overlap'],
+            other_rejected=sum(rej.values())-rej['exact_duplicate']-rej['near_duplicate']-rej['baseline_near']-rej['baseline_exact']-rej['baseline_sentence_overlap'],
+            clean_text_bytes=sum(len(d['text'].encode()) for d in selected),
+            validation_seconds=round(elapsed,4), validation_tokens_per_second=round(n/max(elapsed,1e-9),1),
+            collection_elapsed_seconds=orig['elapsed_seconds'], fetch_seconds_run002=orig['fetch_seconds']))
+    if sum(matrix.values()) != counts['tokens']: raise AssertionError('Matrix mismatch')
+    writecsv(out/'TURKISH_SOURCE_REGISTER.csv', rows)
+    fields = list(dict.fromkeys(k for r in measurements for k in r))
+    writecsv(out/'TURKISH_DOCUMENT_MEASUREMENTS.csv', measurements, fields)
+    domains = sorted({d['primary_domain'] for d in retained} | {'instruction_dialogue'})
+    writecsv(out/'TURKISH_LANGUAGE_DOMAIN_MATRIX.csv', [dict(language=l, primary_domain=d, tokens=matrix[l,d])
+             for l in ('tr','en','und') for d in domains])
+    dump(out/'metrics.json', dict(documents=len(retained), tokens=counts['tokens'],
+        raw_download_bytes=sum(raw.values()), source_download_bytes=dict(raw),
+        clean_text_bytes=sum(len(d['text'].encode()) for d in retained), source_rows=rows,
+        language_domain=[dict(language=l, domain=d, tokens=n) for (l,d),n in sorted(matrix.items())],
+        translation_side_tokens=dict(side), baseline_documents_scanned=scanned,
+        baseline_exclusions=len(removed), rejection_reasons=dict(Counter(r['reason'] for r in rejects)),
+        fixture_checks=fixtures(), approved_tokens=0, tokenizer_sha256=TOKENIZER_SHA))
+    print(json.dumps(dict(output=str(out), documents=len(retained), tokens=counts['tokens'],
+                          baseline_exclusions=len(removed), raw_bytes=sum(raw.values()))))
+
+if __name__ == '__main__': main()

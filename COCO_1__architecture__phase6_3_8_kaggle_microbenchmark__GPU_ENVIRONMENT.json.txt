@@ -1,0 +1,15 @@
+{
+  "status": "local_windows_probe_not_kaggle",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.4 (tags/v3.14.4:23116f9, Apr  7 2026, 14:10:54) [MSC v.1944 64 bit (AMD64)]",
+  "cpu": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+  "cpu_count": 12,
+  "kaggle_kernel_run_type": null,
+  "kaggle_compute_type": null,
+  "quota_or_session_limit": "not exposed reliably to this process; verify in Kaggle UI",
+  "nvidia_smi_error": "[WinError 2] Sistem belirtilen dosyayı bulamıyor",
+  "torch_error": "No module named 'torch'",
+  "kaggle_gpu_name_and_vram": "unknown; no Kaggle runtime connected",
+  "kaggle_quota_or_session_limit": "not inspected; verify in Kaggle UI",
+  "note": "Captured by running the package locally. No Kaggle GPU run occurred and no model benchmark was performed."
+}

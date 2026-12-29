@@ -1,0 +1,13 @@
+candidate,assumed_gpus,assumed_gpu_hours_per_week_per_gpu,assumed_measured_tokens_per_second_per_gpu,assumed_utilization,effective_total_tokens_per_second,weekly_tokens,target_tokens,projected_weeks,active_gpu_hours_total,evidence
+A_maximum_compatibility,1,168,100,0.8,80.000000,48384000,150000000000,3100.198413,520833.333333,hypothetical; not measured
+A_maximum_compatibility,1,168,250,0.8,200.000000,120960000,150000000000,1240.079365,208333.333333,hypothetical; not measured
+A_maximum_compatibility,1,168,500,0.8,400.000000,241920000,150000000000,620.039683,104166.666667,hypothetical; not measured
+A_maximum_compatibility,1,168,1000,0.8,800.000000,483840000,150000000000,310.019841,52083.333333,hypothetical; not measured
+B_balanced_gqa,1,168,100,0.8,80.000000,48384000,150000000000,3100.198413,520833.333333,hypothetical; not measured
+B_balanced_gqa,1,168,250,0.8,200.000000,120960000,150000000000,1240.079365,208333.333333,hypothetical; not measured
+B_balanced_gqa,1,168,500,0.8,400.000000,241920000,150000000000,620.039683,104166.666667,hypothetical; not measured
+B_balanced_gqa,1,168,1000,0.8,800.000000,483840000,150000000000,310.019841,52083.333333,hypothetical; not measured
+C_local_inference_gqa4,1,168,100,0.8,80.000000,48384000,150000000000,3100.198413,520833.333333,hypothetical; not measured
+C_local_inference_gqa4,1,168,250,0.8,200.000000,120960000,150000000000,1240.079365,208333.333333,hypothetical; not measured
+C_local_inference_gqa4,1,168,500,0.8,400.000000,241920000,150000000000,620.039683,104166.666667,hypothetical; not measured
+C_local_inference_gqa4,1,168,1000,0.8,800.000000,483840000,150000000000,310.019841,52083.333333,hypothetical; not measured

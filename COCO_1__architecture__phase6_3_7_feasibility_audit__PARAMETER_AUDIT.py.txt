@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Recompute candidate parameters and KV cache payloads from CONFIGS/ (stdlib only)."""
+from __future__ import annotations
+
+import csv
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+EXPECTED = {
+    "A_maximum_compatibility": 940_640_256,
+    "B_balanced_gqa": 980_494_336,
+    "C_local_inference_gqa4": 907_102_208,
+}
+
+
+def audit(c: dict) -> tuple[dict[str, int], int]:
+    h, f, v = (int(c[k]) for k in ("hidden_size", "intermediate_size", "vocab_size"))
+    layers = int(c["num_hidden_layers"])
+    qh, kh, hd = (int(c[k]) for k in ("num_attention_heads", "num_key_value_heads", "head_dim"))
+    if h != qh * hd or qh % kh:
+        raise ValueError(f"invalid attention dimensions for {c['candidate_id']}")
+    if c["tie_word_embeddings"]:
+        lm_head = 0
+    else:
+        lm_head = v * h
+    parts = {
+        "token_embedding": v * h,
+        "attention_q": layers * h * h,
+        "attention_k": layers * h * kh * hd,
+        "attention_v": layers * h * kh * hd,
+        "attention_o": layers * h * h,
+        "ffn_gate": layers * h * f,
+        "ffn_up": layers * h * f,
+        "ffn_down": layers * f * h,
+        "layer_norm_scales": layers * 2 * h,
+        "final_norm_scale": h,
+        "lm_head": lm_head,
+    }
+    if c.get("attention_bias", False):
+        parts["attention_bias"] = layers * (2 * h + 2 * kh * hd)
+    if c.get("mlp_bias", False):
+        parts["mlp_bias"] = layers * (2 * f + h)
+    if c.get("position_embedding_parameters", 0):
+        parts["position_embedding"] = int(c["position_embedding_parameters"])
+    return parts, sum(parts.values())
+
+
+def main() -> None:
+    paths = sorted((ROOT / "CONFIGS").glob("candidate_*.json"))
+    if len(paths) != 3:
+        raise SystemExit(f"Expected three candidate JSON files, found {len(paths)}")
+    p_rows, kv_rows, compute_rows, memory_rows, time_rows, log = [], [], [], [], [], {}
+    for path in paths:
+        c = json.loads(path.read_text(encoding="utf-8"))
+        name = c["candidate_id"]
+        parts, total = audit(c)
+        if EXPECTED.get(name) != total:
+            raise AssertionError(f"{name}: recomputed {total:,}, prior reported {EXPECTED.get(name):,}")
+        for part, count in parts.items():
+            p_rows.append({"candidate": name, "component": part, "parameters": count})
+        p_rows.append({"candidate": name, "component": "TOTAL", "parameters": total})
+        for tokens in (10_000_000_000, 25_000_000_000, 50_000_000_000, 100_000_000_000, 150_000_000_000):
+            compute_rows.append({"candidate": name, "parameters": total, "training_tokens": tokens,
+                                 "approx_flops_per_token": 6 * total,
+                                 "approx_total_training_flops": 6 * total * tokens,
+                                 "approx_total_training_exaflops": f"{6 * total * tokens / 1e18:.9f}"})
+        for name_metric, bytes_per_param in (("fp16_bf16_weights", 2), ("low_precision_gradients_assumption", 2),
+                                              ("fp32_master_weights_assumption", 4),
+                                              ("adamw_two_fp32_moments_assumption", 8),
+                                              ("mixed_adamw_bundle_assumption", 16),
+                                              ("fp32_gradient_alternative_bundle", 18),
+                                              ("resumable_checkpoint_model_master_moments", 14),
+                                              ("fp32_weights_only", 4), ("q8_raw_payload", 1),
+                                              ("q5_raw_payload", 5 / 8), ("q4_raw_payload", 1 / 2)):
+            raw = total * bytes_per_param
+            memory_rows.append({"candidate": name, "component": name_metric, "bytes_per_parameter": bytes_per_param,
+                                "payload_bytes": int(raw), "payload_GiB": f"{raw / 2**30:.6f}",
+                                "status": "assumption/payload only; see MEMORY_ANALYSIS.md"})
+        for tps in (100, 250, 500, 1000):
+            gpus, gpu_hours_week, utilization, target = 1, 168, 0.8, 150_000_000_000
+            effective_tps = gpus * tps * utilization
+            weekly = effective_tps * gpu_hours_week * 3600
+            time_rows.append({"candidate": name, "assumed_gpus": gpus,
+                              "assumed_gpu_hours_per_week_per_gpu": gpu_hours_week,
+                              "assumed_measured_tokens_per_second_per_gpu": tps,
+                              "assumed_utilization": utilization,
+                              "effective_total_tokens_per_second": f"{effective_tps:.6f}",
+                              "weekly_tokens": f"{weekly:.0f}", "target_tokens": target,
+                              "projected_weeks": f"{target / weekly:.6f}",
+                              "active_gpu_hours_total": f"{target / (tps * utilization * 3600) * gpus:.6f}",
+                              "evidence": "hypothetical; not measured"})
+        layers, kh, hd = int(c["num_hidden_layers"]), int(c["num_key_value_heads"]), int(c["head_dim"])
+        for batch in (1, 2, 4):
+            for context in (2048, 4096, 8192):
+                elements = 2 * layers * batch * context * kh * hd
+                for dtype, bpe, supported in (("FP16", 2, "payload estimate"), ("BF16", 2, "payload estimate"),
+                                               ("INT8_theoretical", 1, "runtime support unverified")):
+                    size = elements * bpe
+                    kv_rows.append({"candidate": name, "batch_size": batch, "context_tokens": context,
+                                    "dtype": dtype, "bytes_per_element": bpe, "payload_bytes": size,
+                                    "payload_MiB": f"{size / 2**20:.6f}", "status": supported})
+        log[name] = {"config": path.name, "parameters": total, "components": parts,
+                     "hidden_size": c["hidden_size"], "layers": layers, "query_heads": c["num_attention_heads"],
+                     "kv_heads": kh, "head_dim": hd, "intermediate_size": c["intermediate_size"],
+                     "vocab_size": c["vocab_size"], "embedding_tied": c["tie_word_embeddings"],
+                     "normalization": c["norm_type"], "rope_theta": c["rope_theta"]}
+    for filename, rows in (("PARAMETER_BREAKDOWN.csv", p_rows), ("KV_CACHE_ESTIMATES.csv", kv_rows),
+                           ("COMPUTE_ESTIMATES.csv", compute_rows), ("MEMORY_ESTIMATES.csv", memory_rows),
+                           ("TRAINING_TIME_SCENARIOS.csv", time_rows)):
+        with (ROOT / filename).open("w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0]))
+            w.writeheader(); w.writerows(rows)
+    (ROOT / "LOGS" / "parameter_audit.json").write_text(
+        json.dumps({"status": "passed", "method": "independent tensor-shape arithmetic from copied candidate configs",
+                    "candidates": log}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    for name, data in log.items():
+        print(f"{name}: {data['parameters']:,} parameters; {data['kv_heads']} KV heads")
+    print(f"Wrote {len(p_rows)} parameter rows and {len(kv_rows)} KV cache rows")
+
+
+if __name__ == "__main__":
+    main()

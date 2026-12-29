@@ -1,0 +1,4 @@
+"""COCO-1 decoder model. Import coco_model.model to use PyTorch."""
+from .config import CocoConfig
+
+__all__ = ['CocoConfig']

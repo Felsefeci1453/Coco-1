@@ -1,0 +1,9 @@
+# Chat integration contract
+
+The future interface can submit a task through `Store.create_task` and retrieve a JSON-ready view through `task_view(store, task_id, after=0)`. The CLI exposes equivalent operations.
+
+The view includes `task_id`, `objective`, `status`, `completed_steps`, `total_steps`, `cancel_requested`, `error` and `events`. Each event includes a sequence number, kind, payload and timestamp. Poll with the last sequence number to receive subsequent events.
+
+Use `Store.cancel` to request cancellation. The displayed state remains running until the worker observes the request. Memory screens can list, edit and delete explicit memories through the store methods. Normal conversation can use an `InferenceBackend` implementation directly.
+
+No frontend framework is selected. Permission mode controls, approval cards, internet status and emergency-stop controls are not implemented in this foundation.

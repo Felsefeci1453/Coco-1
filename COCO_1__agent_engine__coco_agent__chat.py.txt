@@ -1,0 +1,10 @@
+"""JSON-ready view contract for a future chat interface."""
+
+
+def task_view(store, task_id, after=0):
+    task = store.task(task_id)
+    return {"task_id": task["id"], "objective": task["objective"],
+            "status": task["status"], "completed_steps": task["next_step"],
+            "total_steps": len(task["plan"]) if task["plan"] is not None else None,
+            "cancel_requested": bool(task["cancel_requested"]), "error": task["error"],
+            "events": store.events(task_id, after)}

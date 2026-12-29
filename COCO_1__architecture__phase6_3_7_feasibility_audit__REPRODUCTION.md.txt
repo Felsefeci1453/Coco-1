@@ -1,0 +1,13 @@
+# Reproduction
+
+Requires Python 3.10+ (standard library only). Run from this directory in PowerShell:
+
+```powershell
+python .\PARAMETER_AUDIT.py
+python .\TRAINING_TIME_CALCULATOR.py --gpus 1 --gpu-hours-per-week-per-gpu 168 --tokens-per-second-per-gpu 100 --utilization 0.8 --target-tokens 150000000000
+python -m py_compile .\PARAMETER_AUDIT.py .\TRAINING_TIME_CALCULATOR.py
+```
+
+`PARAMETER_AUDIT.py` reads the copied JSON configs and regenerates `PARAMETER_BREAKDOWN.csv`, `KV_CACHE_ESTIMATES.csv`, `COMPUTE_ESTIMATES.csv`, `MEMORY_ESTIMATES.csv`, and `LOGS/parameter_audit.json`. It checks the three totals against the previously reported Phase 6.3.6 counts. The time calculator requires an explicitly supplied hypothetical or measured throughput and does not query a device.
+
+To compare config copies to the Phase 6.3.6 originals, calculate SHA-256 for each matching filename. The deliverable `MANIFEST.sha256` protects files in this package; it does not hash prior-phase files.

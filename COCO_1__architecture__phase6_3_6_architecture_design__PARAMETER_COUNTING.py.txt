@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Exact dense decoder parameter/KV-cache audit for the Phase 6.3.6 drafts.
+
+Usage (from this directory): python PARAMETER_COUNTING.py
+Only Python's standard library is required. Counts describe trainable scalar
+parameters, not optimizer states or serialization aliases.
+"""
+from __future__ import annotations
+
+import csv
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+CONFIG_DIR = ROOT / "CONFIGS"
+BREAKDOWN_PATH = ROOT / "PARAMETER_BREAKDOWN.csv"
+KV_PATH = ROOT / "KV_CACHE_ESTIMATES.csv"
+
+
+def count(config: dict) -> dict[str, int]:
+    h = int(config["hidden_size"])
+    layers = int(config["num_hidden_layers"])
+    q_heads = int(config["num_attention_heads"])
+    kv_heads = int(config["num_key_value_heads"])
+    head_dim = int(config["head_dim"])
+    f = int(config["intermediate_size"])
+    vocab = int(config["vocab_size"])
+    if h != q_heads * head_dim:
+        raise ValueError("hidden_size must equal num_attention_heads * head_dim")
+    if q_heads % kv_heads:
+        raise ValueError("query heads must be divisible by KV heads")
+    kv_dim = kv_heads * head_dim
+    attn_bias = bool(config.get("attention_bias", False))
+    mlp_bias = bool(config.get("mlp_bias", False))
+    tied = bool(config.get("tie_word_embeddings", False))
+    norm = config.get("norm_type", "rmsnorm").lower()
+    norm_vectors_per_layer = 2
+    norm_parameters_per_scalar = 1 if norm == "rmsnorm" else 2
+
+    rows = {
+        "token_embedding": vocab * h,
+        "position_embedding": int(config.get("position_embedding_parameters", 0)),
+        "attention_q": layers * h * h,
+        "attention_k": layers * h * kv_dim,
+        "attention_v": layers * h * kv_dim,
+        "attention_o": layers * h * h,
+        "attention_bias": layers * (2 * h + 2 * kv_dim) if attn_bias else 0,
+        "ffn_gate": layers * h * f,
+        "ffn_up": layers * h * f,
+        "ffn_down": layers * f * h,
+        "ffn_bias": layers * (2 * f + h) if mlp_bias else 0,
+        "layer_norms": layers * norm_vectors_per_layer * h * norm_parameters_per_scalar,
+        "final_norm": h * norm_parameters_per_scalar,
+        "lm_head": 0 if tied else vocab * h,
+        "other_architecture_parameters": int(config.get("other_architecture_parameters", 0)),
+    }
+    unique = sum(rows.values())
+    # HF tied weights are one unique tensor and are reported once physically.
+    physical = unique
+    return {**rows, "unique_trainable_parameters": unique,
+            "physical_tensor_parameters_deduplicated": physical,
+            "query_heads": q_heads, "kv_heads": kv_heads,
+            "head_dim": head_dim, "kv_dimension": kv_dim,
+            "layers": layers, "context": int(config["max_position_embeddings"])}
+
+
+def main() -> None:
+    configs = sorted(CONFIG_DIR.glob("candidate_*.json"))
+    if len(configs) != 3:
+        raise SystemExit(f"Expected three candidate configs; found {len(configs)}")
+    breakdown_rows = []
+    kv_rows = []
+    summary = {}
+    for path in configs:
+        config = json.loads(path.read_text(encoding="utf-8"))
+        result = count(config)
+        name = config["candidate_id"]
+        summary[name] = {"config": path.name, **result}
+        for key, value in result.items():
+            if key in {"unique_trainable_parameters", "physical_tensor_parameters_deduplicated"}:
+                continue
+            if key in {"query_heads", "kv_heads", "head_dim", "kv_dimension", "layers", "context"}:
+                continue
+            breakdown_rows.append({"candidate": name, "category": key, "parameters": value})
+        breakdown_rows.append({"candidate": name, "category": "TOTAL_UNIQUE_TRAINABLE", "parameters": result["unique_trainable_parameters"]})
+        kv_elements = 2 * result["layers"] * result["context"] * result["kv_heads"] * result["head_dim"]
+        kv_rows.extend([
+            {"candidate": name, "batch_size": 1, "context_tokens": result["context"],
+             "layers": result["layers"], "kv_heads": result["kv_heads"], "head_dim": result["head_dim"],
+             "cache_dtype": "FP16/BF16", "bytes_per_element": 2, "payload_bytes": kv_elements * 2,
+             "payload_MiB": kv_elements * 2 / 2**20,
+             "assumption": "K and V, dense full-context cache; excludes allocator/alignment overhead"},
+            {"candidate": name, "batch_size": 1, "context_tokens": result["context"],
+             "layers": result["layers"], "kv_heads": result["kv_heads"], "head_dim": result["head_dim"],
+             "cache_dtype": "INT8 theoretical", "bytes_per_element": 1, "payload_bytes": kv_elements,
+             "payload_MiB": kv_elements / 2**20,
+             "assumption": "raw 8-bit K and V payload only; scale/zero-point metadata and kernel support excluded"},
+        ])
+        assert result["unique_trainable_parameters"] == result["physical_tensor_parameters_deduplicated"]
+        assert 900_000_000 <= result["unique_trainable_parameters"] <= 1_100_000_000
+        assert config["vocab_size"] == 32_000
+        assert config["max_position_embeddings"] == 4_096
+        assert config["model_type"] == "llama"
+        assert config["architectures"] == ["LlamaForCausalLM"]
+        assert config["hidden_act"] == "silu" and config["norm_type"] == "rmsnorm"
+        assert config["head_dim"] == 128 and config["rope_scaling"] is None
+        assert config["attention_bias"] is False and config["mlp_bias"] is False
+        assert config["tie_word_embeddings"] is False
+
+    with BREAKDOWN_PATH.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=["candidate", "category", "parameters"])
+        writer.writeheader(); writer.writerows(breakdown_rows)
+    with KV_PATH.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=list(kv_rows[0]))
+        writer.writeheader(); writer.writerows(kv_rows)
+    (ROOT / "LOGS" / "parameter_validation.json").write_text(
+        json.dumps({"status": "passed", "method": "independent shape-based formula from each HF config", "candidates": summary}, indent=2) + "\n",
+        encoding="utf-8")
+    for name, data in summary.items():
+        print(f"{name}: {data['unique_trainable_parameters']:,} parameters; {data['kv_heads']} KV heads")
+    print("Validated all configs and rewrote PARAMETER_BREAKDOWN.csv and KV_CACHE_ESTIMATES.csv")
+
+
+if __name__ == "__main__":
+    main()

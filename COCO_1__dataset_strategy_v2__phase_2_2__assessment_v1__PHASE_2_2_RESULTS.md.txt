@@ -1,0 +1,48 @@
+# Phase 2.2 — Hedefli Türkçe pilot sonuçları
+
+## Sonuç
+
+CPU üzerinde iki sınırlı koşu ve çevrimdışı doğrulama tamamlandı. Önceki çıktılar korunmuştur. Son değerlendirmede **489 belge, 40.994 birleşik token** kaldı. Bunlar kalite taramasından geçmiş pilot örneklerdir. **Eğitim için onaylanmış token sayısı 0**. Kaynak lisansı ile belge düzeyinde eğitim ve yeniden dağıtım onayı ayrı kararlardır.
+
+Türkçe odaklı bölümlerin ayrı kodlanmasıyla 36.407 Türkçe token ölçüldü. Çeviri çiftlerinin İngilizce tarafı 4.114 token, birleşik metindeki ayırıcılar 473 tokendir. Ayrı kodlama ve birleşik kodlama bu örneklerde toplamda uzlaşmaktadır. Dil matrisi her belgeyi tek bir birincil dile atar ve çevirinin iki tarafını da bu satıra yazar. Bu nedenle matristeki 40.994 tokenın tamamı salt Türkçe değildir.
+
+| Kaynak | Temiz belge | Birleşik token | Değerlendirme |
+|---|---:|---:|---|
+| Türkçe Vikikaynak | 3 | 9.628 | Üç eser, tek yazar Ömer Seyfettin |
+| Türkçe Vikikitap | 2 | 922 | Python öğretimi; bir başka sayfa eski veriyle yakın eşleşti |
+| Türkçe Vikipedi bilim | 4 | 10.058 | Termodinamik, elektrik devresi, fotosentez, atom |
+| Türkçe Vikipedi matematik | 4 | 8.306 | Türev, integral, olasılık, Öklid algoritması |
+| Türkçe Vikipedi programlama | 3 | 3.741 | Veri yapısı, algoritma, programlama dili |
+| Tatoeba | 473 | 8.339 | Türkçe–İngilizce doğrudan bağlantılı cümleler |
+| Yerel OASST1 | 0 | 0 | 37 adayın tamamı önceki veriyle örtüştü veya filtrelendi |
+| **Toplam** | **489** | **40.994** | **Eğitim onayı yok** |
+
+Bilim ve matematik kapsamına yeni pilot örnekler eklendi. Bunlar ansiklopedik açıklamalardır ve bağımsız ders kitabı kalitesi doğrulaması yapılmadı. Edebiyat çeşitliliği tek yazara dayanıyor. Doğal günlük diyalog için yeni temiz örnek elde edilmedi. OASST, doğal sohbet yerine görev odaklı insan–asistan konuşmalarını temsil eder. Örnekler eğitim karışımını değiştirmek için yeterli değildir.
+
+## Ölçüm ve sınırlar
+
+Resmî HF Byte-Level BPE 32K dosyası SHA256 ile doğrulandı. Özel token eklenmeden kodlama yapıldı. Birincil alanlar belge başına tekildir. Dil tespiti kaynak etiketi ile Türkçe/İngilizce sözcük sezgisini birleştirir; kısa cümlelerde bağımsız dil tanıma garantisi vermez. Unicode NFC ve boşluk birleştirme yalnızca eşleştirmede kullanıldı, metinler bu işlemle değiştirilmedi.
+
+Başarılı HTTP yanıtlarının kaydedilen toplam gövdesi 53.843.543 bayttır. En büyük kaynak Tatoeba, 52.776.991 bayt. 500 MB toplam ve 100 MB kaynak sınırlarının altında kalındı. Kaynak sayfalarının önceki koşudan tekrar kullanılan kopyaları yeni indirme olarak sayılmadı. Başarısız HTTP istekleri ve ön araştırma sayfa sorguları bu gövde toplamına dahil değildir. Dosya sistemindeki iki koşunun kopyaları ayrı yer kaplar.
+
+İlk koşuda Wikimedia hız sınırı ve bazı bulunamayan sayfalar görüldü. İkinci koşu önbelleği kullandı, eksik sayfalar için aralıklı istek yaptı. Bir programlama sayfası bulunamadı. Ham yanıtlar, hata kayıtları ve SHA256 değerleri koşu dizinlerinde saklandı.
+
+Kaynak tablosundaki doğrulama hızı, elde tutulan metinlerin yeniden kodlama ve filtre kontrolü hızıdır. Ağ, çıkarım ve bütün geçmiş veriyle karşılaştırma süresini içermez. Koşu süreleri ayrı sütunlardadır. Depolama sütunu yalnızca temiz UTF-8 metin boyutudur; ham indirme sütunu ağ gövdelerini gösterir.
+
+## Haklar ve sonraki karar
+
+Wikimedia, OASST1 ve Tatoeba için genel lisanslar belgelendi. Sayfa istisnaları, alıntılar, katkıcı atfı, paylaşım koşulları ve kişisel veri değerlendirmesi tamamlanmadan belge düzeyinde eğitim izni verilmedi. Lisansı belirsiz içerik onaylı toplamda yer almaz. Ayrıntılar kaynak sicilinde ve token arzı değerlendirmesindedir.
+
+B3 yapılandırması, tokenizer, önceki veri sürümleri ve önerilen karışım değiştirilmedi. Eğitim ve GPU çalıştırılmadı. Pilotun ötesine geçiş için insan onayı beklenmelidir.
+
+## Yeniden üretim
+
+Proje kökünden mevcut sanal ortamla aşağıdaki komutlar çalıştırılabilir. Yeni çıktı adları kullanılır, var olan dizinlerin üzerine yazılmaz. Çevrimdışı tekrar kaydedilmiş yanıtları kullanır.
+
+```powershell
+.\COCO_1\.venv\Scripts\python.exe -B -m unittest discover -s COCO_1/dataset_strategy_v2/phase_2_2 -p test_pilot.py
+.\COCO_1\.venv\Scripts\python.exe -B COCO_1/dataset_strategy_v2/phase_2_2/PILOT_RUNNER_2_2.py --run --reuse pilot_run_002 --output pilot_run_003
+.\COCO_1\.venv\Scripts\python.exe -B COCO_1/dataset_strategy_v2/phase_2_2/BUILD_ASSESSMENT.py --run-dir pilot_run_003 --output assessment_replay
+```
+
+İlk iki koşunun indirme günlükleri ayrı saklanır. Kaynak sayfaları güncellenebileceğinden yeniden indirme aynı sürümü garanti etmez. Kaydedilmiş yanıtların SHA256 değerleri ve sayfa revizyon bağlantıları günlüklerdedir.

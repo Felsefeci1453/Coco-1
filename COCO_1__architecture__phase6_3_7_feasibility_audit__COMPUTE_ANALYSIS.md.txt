@@ -1,0 +1,11 @@
+# Compute analysis
+
+For each candidate and token target, the estimate is:
+
+`training FLOPs ≈ 6 × N × D`, where `N` is the audited parameter count and `D` is the number of training tokens.
+
+The multiplier is a conventional dense-transformer approximation. It does not model exact sequence-length attention cost, variable-length batches, padding, recomputation, optimizer work, data stalls, or hardware utilization. It should be used to compare rough scales, not to size a specific training run or infer wall time.
+
+At 150B tokens, values are approximately A 846.576 EFLOP, B 882.445 EFLOP, C 816.392 EFLOP. Full integer results for all requested targets (10B, 25B, 50B, 100B, 150B) are generated in `COMPUTE_ESTIMATES.csv`.
+
+Actual throughput can differ because of layer count, MLP width, attention implementation, sequence length, batch shape, precision, kernel support, memory bandwidth, communication, and input pipeline. GQA reduces K/V projection and cache dimensions, but does not by itself guarantee proportional training speedup. No candidate throughput was measured.

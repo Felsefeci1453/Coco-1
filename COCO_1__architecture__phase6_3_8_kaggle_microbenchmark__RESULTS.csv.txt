@@ -1,0 +1,2 @@
+status,candidate,context,batch_per_gpu,precision,checkpointing,tokens_per_second,peak_allocated_vram_bytes,peak_reserved_vram_bytes,error
+not_run_no_kaggle_session,,,,,,,,,"No Kaggle GPU session was connected or executed"

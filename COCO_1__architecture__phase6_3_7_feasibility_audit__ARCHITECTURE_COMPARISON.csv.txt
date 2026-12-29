@@ -1,0 +1,4 @@
+candidate,parameters,layers,hidden_size,query_heads,kv_heads,head_dim,intermediate_size,kv_mib_b1_4096_fp16,flops_per_token_6N,flops_150B,parameter_fp16_gib,parameter_q8_raw_gib,parameter_q5_raw_gib,parameter_q4_raw_gib,shape_level_tradeoff,quality_evidence,training_fit_evidence,llama_cpp_status
+A_maximum_compatibility,940640256,16,2048,16,16,128,5504,512,5643841536,846576230400000000000,1.75,0.88,0.55,0.44,"MHA; largest listed KV payload; fewest layers",none,no validated fit,"source-level Llama path only"
+B_balanced_gqa,980494336,18,2048,16,8,128,5632,288,5882966016,882444902400000000000,1.83,0.91,0.57,0.46,"GQA-8; middle KV payload; highest parameter/compute estimate",none,no validated fit,"source-level Llama path only"
+C_local_inference_gqa4,907102208,20,2048,16,4,128,4608,160,5442613248,816391987200000000000,1.69,0.84,0.53,0.42,"GQA-4; smallest listed KV payload; deepest/narrowest MLP",none,no validated fit,"source-level Llama path only"

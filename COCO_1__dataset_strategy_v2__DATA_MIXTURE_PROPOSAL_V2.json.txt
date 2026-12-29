@@ -1,0 +1,32 @@
+{
+  "version": 2,
+  "status": "proposed_pending_human_approval",
+  "supersedes_for_planning": "../dataset_feasibility_phase2/DATA_MIXTURE_PROPOSAL.json",
+  "model": {
+    "name": "COCO-1 B3 Capacity",
+    "parameters": 1238460416,
+    "layers": 22,
+    "hidden_size": 2048,
+    "intermediate_size": 6144,
+    "attention": "GQA",
+    "query_heads": 16,
+    "kv_heads": 8,
+    "vocabulary_size": 32000,
+    "context_length": 32768,
+    "tokenizer": "Official HF Byte-Level BPE 32K"
+  },
+  "planned_consumed_tokens": 150000000000,
+  "budget_unit": "training_token_exposures",
+  "categories": [
+    {"id": "turkish_natural", "percent": 40, "tokens": 60000000000},
+    {"id": "turkish_knowledge", "percent": 10, "tokens": 15000000000},
+    {"id": "programming", "percent": 15, "tokens": 22500000000},
+    {"id": "mathematics_logic", "percent": 12, "tokens": 18000000000},
+    {"id": "science_technology", "percent": 15, "tokens": 22500000000},
+    {"id": "english_other_translation", "percent": 8, "tokens": 12000000000}
+  ],
+  "classification": "one_primary_domain_per_document",
+  "language_tracking": "independent_of_primary_domain",
+  "unique_training_tokens": null,
+  "validation_and_test_in_budget": false
+}

@@ -1,0 +1,18 @@
+"""Offline package integrity checks; does not require torch or a GPU."""
+import ast,csv,json
+from pathlib import Path
+root=Path(__file__).resolve().parents[1]
+src=(root/'SCRIPTS'/'kaggle_microbenchmark.py').read_text(encoding='utf-8')
+ast.parse(src)
+mod={}; exec(compile(ast.parse(src),'benchmark_ast','exec'),mod)
+want={'A':940_640_256,'B':980_494_336,'C':907_102_208}
+for k,v in want.items(): assert mod['parameter_count'](mod['CONFIGS'][k])==v
+nb=json.loads((root/'COCO_1_PHASE_6_3_8_MICROBENCHMARK.ipynb').read_text(encoding='utf-8'))
+assert nb['nbformat']==4 and len(nb['cells'])==4
+embedded=''.join(nb['cells'][1]['source'])
+assert embedded.split('\n',1)[1]==src
+for name in ('RESULTS.csv','MEMORY_RESULTS.csv','TRAINING_DURATION_ESTIMATES.csv','DATA_LOADER_RESULTS.csv'):
+    with (root/name).open(encoding='utf-8',newline='') as f: list(csv.reader(f))
+for p in root.rglob('*.json'):
+    json.loads(p.read_text(encoding='utf-8'))
+print('Offline validation passed: Python syntax, parameter arithmetic, notebook embedding, JSON and CSV parse.')

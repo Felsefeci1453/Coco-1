@@ -1,0 +1,37 @@
+# Training feasibility and memory estimates
+
+These are estimates from tensor counts, not measurements. No model, trainer, or Kaggle session is present. The project shard-pipeline report explicitly says Kaggle was not connected and no production throughput was measured.
+
+## Static memory scale
+
+Decimal GB and binary GiB are distinguished. The mixed-precision AdamW planning estimate uses 16 bytes per trainable parameter: BF16/FP16 weights (2), gradients (2), FP32 master weights (4), and two FP32 Adam moments (8). Some frameworks keep gradients in FP32 or omit master weights; those alternatives change this number. It excludes activations, attention workspace, temporary copies, allocator fragmentation, dataloader buffers, and checkpoint staging.
+
+| Candidate | Parameters | BF16 weights only | FP32 weights only | 16-byte optimizer-state bundle | Bundle in GiB |
+|---|---:|---:|---:|---:|---:|
+| A | 940,640,256 | 1.881 GB | 3.763 GB | 15.050 GB | 14.02 GiB |
+| B | 980,494,336 | 1.961 GB | 3.922 GB | 15.688 GB | 14.61 GiB |
+| C | 907,102,208 | 1.814 GB | 3.628 GB | 14.514 GB | 13.52 GiB |
+
+The optimizer bundle alone is near a 16 GiB device limit; a 4096-token training step needs additional activation and workspace memory. A single 16 GiB accelerator therefore cannot be assumed sufficient for ordinary full-parameter AdamW training. ZeRO/FSDP sharding or optimizer offload can distribute state, at the cost of complexity and communication. The target machine's RX 7600 is not a CUDA device; the requested Kaggle runtime is separate and was not available to inspect.
+
+## Activations and step shape
+
+For batch `B`, sequence `S`, layer count `L`, width `H`, and two-byte activation elements, one retained residual per block costs approximately `B*S*L*H*2` bytes: A 256 MiB, B 288 MiB, C 320 MiB for batch 1 and sequence 4096. This is only one activation stream; real backward graphs retain or recompute multiple intermediates. Naive attention score tensors scale with `B * heads * S²`; flash/memory-efficient attention avoids retaining the full score matrix but still has workspace. Gradient checkpointing reduces saved intermediates by recomputing blocks and adds compute/time. These estimates are not a peak-memory prediction.
+
+Suggested experiment plan (not an approved final recipe): BF16 if the actual accelerator supports it, memory-efficient attention, gradient checkpointing, per-device microbatch 1, sequence length 4096 only after a short memory smoke test, then gradient accumulation to a measured global batch. Do not choose batch or accumulation before confirming the exact Kaggle accelerator, usable VRAM, framework/kernel support, quota and runtime ceiling. For multi-GPU, use FSDP/ZeRO only after a one-node correctness benchmark and communication estimate. No claim is made about current Kaggle availability.
+
+## Compute for the 150B-token target
+
+Using the common dense-transformer approximation `6 × parameters × training_tokens` gives:
+
+| Candidate | Approximate training FLOPs at 150B tokens | Tokens/parameter |
+|---|---:|---:|
+| A | 8.466 × 10²⁰ | 159.5 |
+| B | 8.824 × 10²⁰ | 153.0 |
+| C | 8.164 × 10²⁰ | 165.4 |
+
+This is an algorithmic FLOP estimate, not wall-clock time or cost. It omits data preprocessing, evaluation, checkpointing, failed/repeated steps and implementation-specific work. Sustained accelerator throughput and total permitted runtime are not known; thus 150B-token feasibility is unverified and must not be inferred from the parameter target.
+
+## Inference weight payload (raw lower bounds)
+
+Parameter count × dtype width gives lower bounds before metadata, alignment, scales and runtime buffers: BF16 about 1.81–1.96 GB, FP16 same; INT8 about 0.91–0.98 GB; raw 4-bit about 0.45–0.49 GB. Actual GGUF quantized files are larger than raw 4-bit payload due to per-block scales/metadata and may have some tensors retained at higher precision. KV cache and compute buffers are additional. RX 7600 memory size was not reported by this session's WMI query, so fit on that card is not asserted.

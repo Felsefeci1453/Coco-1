@@ -1,0 +1,13 @@
+# Local inference feasibility
+
+The target machine in project notes is Windows 10/11, Ryzen 5 5500, Radeon RX 7600, and 16 GB system RAM. This audit did not query installed drivers, runtime backend, usable GPU memory, or application overhead; the stated hardware is treated as a project target, not a validated runtime inventory.
+
+| Candidate | FP16/BF16 weights | Q8 raw | Q5 raw | Q4 raw | KV B1/4096 FP16 or BF16 |
+|---|---:|---:|---:|---:|---:|
+| A | 1.75 GiB | 0.88 GiB | 0.55 GiB | 0.44 GiB | 512 MiB |
+| B | 1.83 GiB | 0.91 GiB | 0.57 GiB | 0.46 GiB | 288 MiB |
+| C | 1.69 GiB | 0.84 GiB | 0.53 GiB | 0.42 GiB | 160 MiB |
+
+Weight estimates are parameter payload only. Real GGUF files add per-block quantization metadata, alignment, and metadata; process memory also includes runtime graphs, compute buffers, tokenizer/context state, and possibly duplicated/offloaded tensors. Batch and context scale the listed KV payload linearly under the dense-cache formula. INT8 cache size in the CSV is theoretical and not a confirmed llama.cpp configuration for these candidates.
+
+These sizes alone do not establish CPU/RAM/VRAM fit or acceptable speed. No model weights exist in this project, and no conversion or inference was performed. RX 7600 backend support and available VRAM were not verified here. A later feasibility test needs a concrete checkpoint, exact quantization type, pinned built runtime, measured memory, context/batch settings, and task-quality checks.

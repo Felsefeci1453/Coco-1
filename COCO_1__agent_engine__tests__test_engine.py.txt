@@ -1,0 +1,153 @@
+import json
+from pathlib import Path
+import tempfile
+import threading
+import time
+import unittest
+from coco_agent.chat import task_view
+from coco_agent.contracts import JsonPlanner, RetryableError, Step
+from coco_agent.engine import Engine
+from coco_agent.local_backend import LlamaCppBackend
+from coco_agent.store import Store
+from coco_agent.tools import DemoPlanner, Registry, demo_registry
+
+
+def slow_tool(arguments):
+    time.sleep(3)
+    return {"done": True}
+
+
+class SinglePlanner:
+    def plan(self, objective):
+        return [Step("slow", {})]
+
+
+class RetryRunner:
+    def __init__(self):
+        self.calls = 0
+
+    def run(self, registry, step, timeout, cancelled):
+        self.calls += 1
+        if self.calls == 1:
+            raise RetryableError("temporary")
+        return {"ok": True}
+
+
+class Backend:
+    def generate(self, messages):
+        return json.dumps([{"tool": "word_count", "arguments": {"text": messages[-1]["content"]}}])
+
+
+class EngineTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.path = Path(self.temp.name) / "agent.sqlite"
+        self.store = Store(self.path)
+
+    def tearDown(self):
+        self.store.close()
+        self.temp.cleanup()
+
+    def test_demo_completion_and_persistence(self):
+        ident = self.store.create_task("Merhaba dünya")
+        engine = Engine(self.store, DemoPlanner(), demo_registry())
+        self.assertEqual(engine.run(ident), "completed")
+        self.assertEqual(engine.run(ident), "completed")
+        other = Store(self.path)
+        try:
+            view = task_view(other, ident)
+            self.assertEqual(view["completed_steps"], 2)
+            self.assertEqual(view["events"][-1]["kind"], "completed")
+            cursor = view["events"][-2]["seq"]
+            self.assertEqual(len(task_view(other, ident, cursor)["events"]), 1)
+        finally:
+            other.close()
+
+    def test_model_adapter(self):
+        planner = JsonPlanner(Backend(), {"word_count": "Count words"})
+        ident = self.store.create_task("one two")
+        self.assertEqual(Engine(self.store, planner, demo_registry()).run(ident), "completed")
+        event = next(e for e in self.store.events(ident) if e["kind"] == "step_completed")
+        self.assertEqual(event["payload"]["result"]["words"], 2)
+
+    def test_local_backend_contract(self):
+        model_path = Path(self.temp.name) / "example.gguf"
+        model_path.write_text("fixture", encoding="utf-8")
+        class FakeModel:
+            def __init__(self, **kwargs):
+                self.options = kwargs
+            def create_chat_completion(self, **kwargs):
+                return {"choices": [{"message": {"content": "response"}}]}
+        backend = LlamaCppBackend(model_path, factory=FakeModel)
+        self.assertEqual(backend.model.options["n_gpu_layers"], 0)
+        self.assertEqual(backend.generate([{"role": "user", "content": "hello"}]), "response")
+
+    def test_cancel_pending(self):
+        ident = self.store.create_task("pending")
+        self.assertTrue(self.store.cancel(ident))
+        self.assertEqual(Engine(self.store, DemoPlanner(), demo_registry()).run(ident), "cancelled")
+        self.assertFalse(self.store.cancel(ident))
+
+    def test_cancel_running(self):
+        ident = self.store.create_task("slow")
+        def cancel_later():
+            other = Store(self.path)
+            try:
+                time.sleep(0.2)
+                other.cancel(ident)
+            finally:
+                other.close()
+        thread = threading.Thread(target=cancel_later)
+        thread.start()
+        try:
+            engine = Engine(self.store, SinglePlanner(), Registry({"slow": slow_tool}))
+            self.assertEqual(engine.run(ident), "cancelled")
+        finally:
+            thread.join()
+
+    def test_timeout(self):
+        ident = self.store.create_task("slow")
+        engine = Engine(self.store, SinglePlanner(), Registry({"slow": slow_tool}), timeout=0.25)
+        self.assertEqual(engine.run(ident), "failed")
+        self.assertIn("ToolTimeout", self.store.task(ident)["error"])
+
+    def test_retries(self):
+        ident = self.store.create_task("retry")
+        runner = RetryRunner()
+        engine = Engine(self.store, SinglePlanner(), Registry(), runner=runner)
+        self.assertEqual(engine.run(ident), "completed")
+        self.assertEqual(runner.calls, 2)
+        self.assertIn("retry", [e["kind"] for e in self.store.events(ident)])
+
+    def test_invalid_tool_arguments(self):
+        class BadPlanner:
+            def plan(self, objective):
+                return [Step("word_count", {"text": 42})]
+        ident = self.store.create_task("bad arguments")
+        self.assertEqual(Engine(self.store, BadPlanner(), demo_registry()).run(ident), "failed")
+        self.assertIn("Expected one string", self.store.task(ident)["error"])
+
+    def test_step_limit(self):
+        ident = self.store.create_task("too many steps")
+        self.assertEqual(Engine(self.store, DemoPlanner(), demo_registry(), max_steps=1).run(ident), "failed")
+
+    def test_memory_versions_and_deletion(self):
+        ident = self.store.remember("project", "COCO notes")
+        other = Store(self.path)
+        try:
+            self.assertEqual(other.memories("COCO")[0]["version"], 1)
+            other.edit_memory(ident, "COCO updated", 1)
+            with self.assertRaises(ValueError):
+                self.store.edit_memory(ident, "stale", 1)
+            self.assertEqual(self.store.memories("updated")[0]["version"], 2)
+            self.assertTrue(other.delete_memory(ident))
+            self.assertEqual(self.store.memories(), [])
+        finally:
+            other.close()
+
+    def test_interrupted_recovery(self):
+        ident = self.store.create_task("interrupted")
+        self.assertTrue(self.store.claim(ident))
+        self.assertTrue(self.store.mark_interrupted(ident))
+        self.assertFalse(self.store.mark_interrupted(ident))
+        self.assertEqual(self.store.task(ident)["status"], "interrupted")

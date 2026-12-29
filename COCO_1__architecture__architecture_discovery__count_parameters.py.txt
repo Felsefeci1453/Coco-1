@@ -1,0 +1,37 @@
+"""Count unique dense Llama-style parameters without allocating model weights."""
+import csv
+import json
+import runpy
+from pathlib import Path
+
+root = Path(__file__).resolve().parent
+config = json.loads((root / 'PROPOSED_MODEL_CONFIG.json').read_text(encoding='utf-8'))
+reference_count = runpy.run_path(str(root.parent / 'phase6_3_6_architecture_design' / 'PARAMETER_COUNTING.py'))['count']
+rows = []
+for name, candidate in config['candidates'].items():
+    c = config['common'] | candidate
+    h, f, l, q, kv, d, v = (c[k] for k in ('hidden_size', 'intermediate_size', 'num_hidden_layers', 'num_attention_heads', 'num_key_value_heads', 'head_dim', 'vocab_size'))
+    assert h == q*d and q % kv == 0 and d % 2 == 0
+    embedding = v*h
+    attention = l * (h*q*d + 2*h*kv*d + q*d*h)
+    ffn = l * 3*h*f
+    norms = (2*l+1)*h
+    head = 0 if c['tie_word_embeddings'] else v*h
+    total = embedding + attention + ffn + norms + head
+    reference = reference_count(c)
+    assert reference['unique_trainable_parameters'] == total
+    assert reference['token_embedding'] == embedding
+    assert reference['attention_q'] + reference['attention_k'] + reference['attention_v'] + reference['attention_o'] == attention
+    assert reference['ffn_gate'] + reference['ffn_up'] + reference['ffn_down'] == ffn
+    rows.append(dict(candidate=name, embedding=embedding, attention=attention,
+        feed_forward=ffn, normalization=norms, output_head_unique=head,
+        total_unique=total, kv_fp16_bytes_per_token=2*l*kv*d*2,
+        kv_fp16_mib_at_4096=2*l*kv*d*2*4096/2**20,
+        weights_fp16_gib=total*2/2**30,
+        illustrative_adamw_16_bytes_per_param_gib=total*16/2**30))
+with (root / 'PARAMETER_COUNT_COMPARISON.csv').open('w', newline='', encoding='utf-8') as f:
+    writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+    writer.writeheader()
+    writer.writerows(rows)
+for row in rows:
+    print(row['candidate'], row['total_unique'])

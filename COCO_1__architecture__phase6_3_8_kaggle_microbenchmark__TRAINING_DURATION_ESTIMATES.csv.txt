@@ -1,0 +1,2 @@
+status,candidate,context,batch_per_gpu,precision,tokens_per_second_measured,target_tokens,available_gpu_hours_per_week,projected_weeks,interruption_fraction,overhead_fraction
+not_run_no_measured_throughput,,,,,,,,,,

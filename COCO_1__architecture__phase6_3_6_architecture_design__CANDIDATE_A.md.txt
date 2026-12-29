@@ -1,0 +1,25 @@
+# Candidate A — Maximum compatibility
+
+**Draft only.** Llama-style dense decoder, 16 layers, width 2048, 16 query and 16 KV heads (MHA), head dimension 128, SwiGLU width 5504. RMSNorm pre-normalization, RoPE, no projection biases, untied input/output matrices, 32K vocabulary, 4096 context.
+
+## Count
+
+| Component | Formula | Parameters |
+|---|---:|---:|
+| Token embedding | 32,000 × 2,048 | 65,536,000 |
+| Q projection | 16 × 2,048² | 67,108,864 |
+| K projection | 16 × 2,048 × 2,048 | 67,108,864 |
+| V projection | 16 × 2,048 × 2,048 | 67,108,864 |
+| Attention output | 16 × 2,048² | 67,108,864 |
+| SwiGLU gate/up/down | 16 × 3 × 2,048 × 5,504 | 541,065,216 |
+| Layer RMSNorm scales | 16 × 2 × 2,048 | 65,536 |
+| Final RMSNorm scale | 2,048 | 2,048 |
+| LM head (untied) | 32,000 × 2,048 | 65,536,000 |
+| Position/RoPE, biases, other | none trainable | 0 |
+| **Total** |  | **940,640,256** |
+
+All listed tensors are unique and physical because embeddings are untied. No learned absolute position table is used. RoPE is a computation, not a parameter tensor. Projection and MLP biases are disabled. Details can be independently regenerated with `PARAMETER_COUNTING.py`.
+
+## Assessment
+
+This is the most conservative converter mapping: standard Llama attention, RMSNorm, RoPE and gated SiLU MLP. Its MHA cache is 512 MiB at batch 1, 4096 tokens, FP16/BF16; raw INT8 payload is 256 MiB. Its KV projections are also larger than GQA candidates. It may give the least architectural surprise to established implementations, but MHA costs memory bandwidth and cache capacity. No quality or speed measurement exists.

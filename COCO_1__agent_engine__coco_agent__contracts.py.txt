@@ -1,0 +1,53 @@
+"""Model and tool contracts independent of any inference provider."""
+from dataclasses import dataclass
+from typing import Protocol
+
+
+@dataclass(frozen=True)
+class Step:
+    tool: str
+    arguments: dict
+
+    def as_dict(self):
+        return {"tool": self.tool, "arguments": self.arguments}
+
+
+class Planner(Protocol):
+    def plan(self, objective: str) -> list[Step]: ...
+
+
+class InferenceBackend(Protocol):
+    def generate(self, messages: list[dict[str, str]]) -> str: ...
+
+
+class JsonPlanner:
+    """Translate a backend's structured response into execution steps."""
+    def __init__(self, backend, tool_descriptions):
+        self.backend = backend
+        self.tool_descriptions = tool_descriptions
+
+    def plan(self, objective):
+        import json
+        response = self.backend.generate([
+            {"role": "system", "content": "Return a JSON array of objects with tool and arguments. "
+             "Available tools: " + json.dumps(self.tool_descriptions, ensure_ascii=False)},
+            {"role": "user", "content": objective}])
+        data = json.loads(response)
+        if not isinstance(data, list):
+            raise ValueError("Planner response must be an array")
+        result = []
+        for item in data:
+            if not isinstance(item, dict) or set(item) != {"tool", "arguments"}:
+                raise ValueError("Invalid planner step")
+            if not isinstance(item["tool"], str) or not isinstance(item["arguments"], dict):
+                raise ValueError("Invalid planner step types")
+            result.append(Step(item["tool"], item["arguments"]))
+        return result
+
+
+class Tool(Protocol):
+    def __call__(self, arguments: dict) -> dict: ...
+
+
+class RetryableError(Exception):
+    """A demonstration operation may be tried again."""

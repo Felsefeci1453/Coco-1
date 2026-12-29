@@ -1,0 +1,17 @@
+# COCO-1 architecture audit
+
+## Repository status
+
+The official tokenizer is HF Byte-Level BPE 32,000. The existing `tokenizer/phase6_1_corpus/candidates/hf_bpe_32000/tokenizer.json` identifies PAD 0, UNK 1, BOS 2 and EOS 3. The design uses these IDs. Tokenizer files were read only.
+
+`architecture/phase6_3_6_architecture_design/CONFIGS/` contains three exploratory model configurations. `PARAMETER_COUNTING.py` implements shape-based counting. `architecture/phase6_3_7_feasibility_audit/` contains independent arithmetic and memory estimates. `architecture/phase6_3_8_kaggle_microbenchmark/SCRIPTS/kaggle_microbenchmark.py` contains a benchmark-only PyTorch decoder implementation with RMSNorm, RoPE, grouped attention and SwiGLU. Its results file records that the GPU benchmark was not run. The reference script provides untied heads and does not establish production readiness.
+
+No production COCO model weights or dedicated production Transformer/training package were found. Desktop model providers simulate application responses. The installed Transformers package contains Llama source, including Q/K/V/O projections, three MLP projections, two RMSNorms per layer and a final norm. PyTorch is absent from the project environment, so full model instantiation and numerical forward tests were not executed.
+
+The benchmark script defines synthetic-token AdamW steps with learning rate 1e-4 and zero weight decay, configurable warmup and repeats, and multiple batch sizes and precisions. These are benchmark settings. A production training schedule, data mixture, optimizer schedule, distributed strategy, checkpoint policy and validated precision remain unspecified.
+
+The earlier A/B configurations match the proposed dimensions below. C changes the FFN width and ties the output weights to examine a roughly 1B low-cache design. The proposed JSON is a design document with shared and per-candidate fields. Merge `common` with the selected candidate before creating a framework configuration.
+
+## Verification
+
+Run `python architecture/architecture_discovery/count_parameters.py` from the project root. The script computes component totals and checks them against the existing Phase 6.3.6 counter. The model source projection shapes were inspected. Full framework parameter enumeration and forward equivalence remain pending until a CPU PyTorch environment is available. No GPU run, training, tokenizer change or architecture freeze occurred.

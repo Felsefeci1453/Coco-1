@@ -1,0 +1,82 @@
+# COCO-1 Phase 6.3.6 — Model architecture proposals and parameter budget
+
+## Decision status
+
+This is a proposal package only. **No architecture or tokenizer is selected or finalized.** The three JSON files are exploratory HF-style Llama-family configuration drafts; they are not production configs, model weights, or evidence of trained behavior. No language model was trained, no model weights were created, no software was installed, and earlier phase outputs were not modified.
+
+## Project inspection
+
+The previous Phase 6.3.5 inventory records that the project has no complete model implementation, authentic model config, language-model trainer, parameter counter, or weights. Existing tokenizer experiments and storage/shard tooling are not model training infrastructure. The 1B parameter, 32K vocabulary, 4096 context, decoder-only, and 150B token goals are planning targets. The corpus/shard documentation says Kaggle has not been connected and no Kaggle throughput was measured. See `LOGS/inspection.md` and prior findings under `tokenizer/phase6_3_5_architecture_export_gate/`.
+
+## Design constants and exact count method
+
+All candidates use dense causal decoder-only layers, width 2048, 32,000 vocabulary entries, 4096 maximum context, head dimension 128, pre-RMSNorm with epsilon 1e-5, standard RoPE (dimension 128, theta 10,000, no scaling), SwiGLU (`silu` gate), no attention or MLP biases, and untied input/output embeddings. RoPE has no learned position parameters. The per-layer formulas are:
+
+- Q and O: `H × H` each.
+- K and V: `H × (KV_heads × head_dim)` each.
+- SwiGLU gate, up, down: `3 × H × intermediate_size`.
+- Two RMSNorm scale vectors: `2 × H`.
+- Token embedding: `V × H`; untied LM head: another `V × H`.
+- Final RMSNorm: `H`.
+
+No learned absolute position table, projection biases, or other trainable tensors are included. Each candidate's physical tensors are untied, so unique and deduplicated physical counts agree. The executable script reads each JSON and independently derives the CSV and KV estimates; it asserts 0.9–1.1B parameters, 32K vocabulary, 4096 context, and head divisibility. Counts below are exact for these stated shapes.
+
+## Component rationale and alternatives
+
+- **Pre-norm and RMSNorm:** chosen as the established Llama-family path and to keep normalization simple. LayerNorm adds a learned offset vector and mean-centering; at this width the parameter delta is small relative to the model, so this is primarily an implementation/training convention choice. Do not assume RMSNorm alone improves quality.
+- **RoPE:** chosen over a learned absolute position table to avoid position-table parameters and remain on the standard Llama path. Use full 128-dimensional RoPE per head, theta 10,000, no scaling in the 4096-token draft. Extending context later needs separate validation.
+- **Attention:** A is MHA; B/C are GQA. MQA (one KV head) would reduce cache further but was not proposed because its extra sharing is a larger quality/implementation assumption without COCO evidence. No sliding-window attention is proposed.
+- **Feed-forward:** standard SwiGLU (`silu` gate) with gate/up/down projections for Llama mapping. GELU/GeLU variants or novel FFNs would add a less-tested path without project-specific evidence.
+- **Embedding tie:** all drafts are untied for the conventional Llama checkpoint path. Tying would save exactly `32,000 × 2,048 = 65,536,000` unique parameters (one matrix, 6.98% of A's current count), yielding smaller models; A would drop to about 875.1M and below the requested 0.9B lower bound. The quality and converter implications are unmeasured. This is still a human decision.
+- **Biases:** disabled as in the standard Llama projection/MLP shape. Adding biases changes counts but is not proposed absent evidence.
+
+| Candidate | Layers | Q/KV heads | FFN width | Unique trainable params | FP16 KV (batch 1, 4096) |
+|---|---:|---:|---:|---:|---:|
+| A — Maximum compatibility | 16 | 16 / 16 | 5504 | 940,640,256 | 512 MiB |
+| B — Balanced GQA | 18 | 16 / 8 | 5632 | 980,494,336 | 288 MiB |
+| C — Local inference GQA | 20 | 16 / 4 | 4608 | 907,102,208 | 160 MiB |
+
+Full per-component figures are in `PARAMETER_BREAKDOWN.csv`; formulas are in `CANDIDATE_A.md`, `CANDIDATE_B.md`, and `CANDIDATE_C.md`. The generated files and configs were validated by running `python PARAMETER_COUNTING.py` (see `LOGS/parameter_validation.json`).
+
+## Candidate interpretation
+
+- **A**: Most direct standard Llama/MHA path. Simplest compatibility control; highest KV and attention projection cost.
+- **B**: Moderate GQA sharing and parameter count closest to 1B. Balances the stated memory and capacity goals but still requires correct grouped-head training and parity checks.
+- **C**: Lowest theoretical KV footprint and more layers. May favor local cache footprint; stronger KV sharing and depth may affect quality/latency in ways that need measurement.
+
+The architecture comparison CSV includes the machine-readable summary. `RECOMMENDATION.md` gives a provisional experiment priority, not a final architecture choice.
+
+## Cross-candidate comparison
+
+| Dimension | A — MHA | B — GQA 8 KV | C — GQA 4 KV |
+|---|---|---|---|
+| Parameter count | 940.64M | 980.49M | 907.10M |
+| Complexity | Most conventional Llama shape | Conventional Llama plus moderate KV sharing | Conventional Llama plus stronger KV sharing and 20 layers |
+| Attention/cache efficiency | Lowest of these three; 512 MiB FP16 KV | Middle; 288 MiB FP16 KV | Highest theoretical cache reduction; 160 MiB FP16 KV |
+| Training feasibility | Same broad AdamW memory class; MHA activations/projections highest | Similar optimizer state; GQA path must be correct | Similar optimizer state; more sequential layers and GQA shape |
+| Turkish/multilingual suitability | Not inferable from architecture alone | Not inferable from architecture alone | Not inferable from architecture alone |
+| Reasoning/coding potential | Not guaranteed by component choice | Not guaranteed by component choice | Not guaranteed by component choice |
+| GGUF | Strongest source-level Llama mapping; untested conversion | Source-level GQA path exists; untested conversion | Source-level GQA path exists; untested conversion |
+| Local inference | Highest cache pressure | Moderate cache pressure | Lowest cache payload, but speed unmeasured |
+| Maintenance | Lowest architecture-specific burden | Low; verify Q/KV grouping and parity | Low to moderate; same checks, stronger grouping ratio |
+
+“Efficiency” here refers only to formula-derived cache dimensions. No runtime measurements or quality claims are implied.
+
+## Training and deployment feasibility
+
+At 150B tokens, the usual `6 × parameters × tokens` dense training approximation is about 8.16–8.82 × 10²⁰ FLOPs across these candidates. It is a FLOP estimate, not a runtime estimate. A 16-byte mixed-precision AdamW state planning bundle is 13.52–14.61 GiB before activations, workspaces, fragmentation and data loading. A batch-1 residual-stream lower-bound activation stream at 4096 tokens is 256–320 MiB; actual backward memory is higher. Full 150B-token training feasibility cannot be claimed.
+
+The user-provided target machine is Windows with Ryzen 5 5500, Radeon RX 7600 and 16 GB RAM; a local WMI snapshot confirmed the CPU/GPU names, but did not return GPU memory. Kaggle resources were not available to query. No CUDA assumption is made. See `TRAINING_MEMORY_ESTIMATES.md` for assumptions and limits.
+
+At inference, raw 4-bit weight payload alone is roughly 0.45–0.49 GB before block metadata and other tensors. Cache and compute buffers are additional. Actual quantized file size, throughput and Windows fit are unmeasured.
+
+## llama.cpp
+
+All three drafts deliberately map to standard HF `LlamaForCausalLM` / GGUF `llama` components. Inspection of the exact pinned source found the converter registration and Llama runtime path, including GQA head count, RMSNorm, RoPE and gated FFN. A is the most conservative mapping; B/C use the same standard GQA mechanisms. **This is source-level mapping evidence only.** No converter invocation, GGUF creation, tensor comparison, or runtime load was performed. Exact tokenizer/special-token mapping remains unresolved. See `LLAMA_CPP_COMPATIBILITY.md`.
+
+## Limitations and human approval gate
+
+Parameter count cannot predict language quality or reasoning. There is no training implementation, no authentic weights, no verified Kaggle accelerator/quota, no throughput measurement, and no selected tokenizer. Special-token IDs remain null in draft JSON to avoid inventing a candidate-specific mapping. `architectures`/`model_type` and dimensions are proposals, not frozen values.
+
+The phase stops here. Owner review is required before architecture finalization or model implementation. No tokenizer retraining/selection or pretraining should follow solely from this report.
+

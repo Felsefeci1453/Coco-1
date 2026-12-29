@@ -1,0 +1,160 @@
+"""Local SQLite storage for tasks, events and explicitly saved memories."""
+import json
+import sqlite3
+import time
+import uuid
+from pathlib import Path
+
+
+def now():
+    return time.time()
+
+
+class Store:
+    def __init__(self, path):
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(path, timeout=10)
+        self.db.row_factory = sqlite3.Row
+        version = self.db.execute("PRAGMA user_version").fetchone()[0]
+        if version not in (0, 1):
+            raise ValueError(f"Unsupported database version {version}")
+        self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS tasks (
+                id TEXT PRIMARY KEY, objective TEXT NOT NULL, status TEXT NOT NULL,
+                plan TEXT, next_step INTEGER NOT NULL DEFAULT 0,
+                cancel_requested INTEGER NOT NULL DEFAULT 0,
+                created REAL NOT NULL, updated REAL NOT NULL, error TEXT);
+            CREATE TABLE IF NOT EXISTS events (
+                seq INTEGER PRIMARY KEY AUTOINCREMENT, task_id TEXT NOT NULL,
+                kind TEXT NOT NULL, payload TEXT NOT NULL, created REAL NOT NULL);
+            CREATE INDEX IF NOT EXISTS events_task ON events(task_id, seq);
+            CREATE TABLE IF NOT EXISTS memories (
+                id TEXT PRIMARY KEY, category TEXT NOT NULL, content TEXT NOT NULL,
+                version INTEGER NOT NULL, updated REAL NOT NULL);
+            PRAGMA user_version=1;
+        """)
+
+    def close(self):
+        self.db.close()
+
+    def _event(self, task_id, kind, payload):
+        self.db.execute("INSERT INTO events(task_id,kind,payload,created) VALUES(?,?,?,?)",
+                        (task_id, kind, json.dumps(payload, ensure_ascii=False), now()))
+
+    def create_task(self, objective):
+        if not isinstance(objective, str) or not objective.strip():
+            raise ValueError("Objective must contain text")
+        ident = str(uuid.uuid4())
+        with self.db:
+            self.db.execute("INSERT INTO tasks(id,objective,status,created,updated) VALUES(?,?,?,?,?)",
+                            (ident, objective, "pending", now(), now()))
+            self._event(ident, "created", {})
+        return ident
+
+    def task(self, ident):
+        row = self.db.execute("SELECT * FROM tasks WHERE id=?", (ident,)).fetchone()
+        if row is None:
+            raise KeyError(ident)
+        result = dict(row)
+        result["plan"] = json.loads(result["plan"]) if result["plan"] else None
+        return result
+
+    def list_tasks(self):
+        return [dict(row) for row in self.db.execute(
+            "SELECT id,objective,status,next_step,cancel_requested,created,updated FROM tasks ORDER BY created,id")]
+
+    def claim(self, ident):
+        with self.db:
+            cur = self.db.execute(
+                "UPDATE tasks SET status='running',updated=? WHERE id=? AND status='pending' AND cancel_requested=0",
+                (now(), ident))
+            if cur.rowcount != 1:
+                return False
+            self._event(ident, "started", {})
+        return True
+
+    def set_plan(self, ident, plan):
+        with self.db:
+            self.db.execute("UPDATE tasks SET plan=?,updated=? WHERE id=?",
+                            (json.dumps(plan, ensure_ascii=False), now(), ident))
+            self._event(ident, "planned", {"steps": len(plan)})
+
+    def event(self, ident, kind, payload):
+        with self.db:
+            self._event(ident, kind, payload)
+
+    def complete_step(self, ident, index, result):
+        with self.db:
+            self.db.execute("UPDATE tasks SET next_step=?,updated=? WHERE id=?",
+                            (index + 1, now(), ident))
+            self._event(ident, "step_completed", {"index": index, "result": result})
+
+    def finish(self, ident, status, error=None):
+        if status not in ("completed", "failed", "cancelled", "interrupted"):
+            raise ValueError(status)
+        with self.db:
+            self.db.execute("""UPDATE tasks SET status=CASE WHEN ?='completed' AND cancel_requested=1
+                               THEN 'cancelled' ELSE ? END,error=?,updated=? WHERE id=?""",
+                            (status, status, error, now(), ident))
+            status = self.db.execute("SELECT status FROM tasks WHERE id=?", (ident,)).fetchone()[0]
+            self._event(ident, status, {"error": error} if error else {})
+
+    def cancel(self, ident):
+        with self.db:
+            cur = self.db.execute("""UPDATE tasks SET cancel_requested=1,updated=?
+                                     WHERE id=? AND status IN ('pending','running')""", (now(), ident))
+            row = self.db.execute("SELECT status FROM tasks WHERE id=?", (ident,)).fetchone()
+            if row is None:
+                raise KeyError(ident)
+            if cur.rowcount != 1:
+                return False
+            self._event(ident, "cancel_requested", {})
+            if row["status"] == "pending":
+                self.db.execute("UPDATE tasks SET status='cancelled' WHERE id=?", (ident,))
+                self._event(ident, "cancelled", {})
+        return True
+
+    def mark_interrupted(self, ident):
+        """Operator recovery after confirming the worker has stopped."""
+        with self.db:
+            cur = self.db.execute("""UPDATE tasks SET status='interrupted',updated=?,
+                                     error='Worker stopped' WHERE id=? AND status='running'""",
+                                  (now(), ident))
+            if cur.rowcount:
+                self._event(ident, "interrupted", {"error": "Worker stopped"})
+            return bool(cur.rowcount)
+
+    def events(self, ident, after=0):
+        return [{"seq": r["seq"], "kind": r["kind"], "payload": json.loads(r["payload"]),
+                 "created": r["created"]} for r in self.db.execute(
+                     "SELECT * FROM events WHERE task_id=? AND seq>? ORDER BY seq", (ident, after))]
+
+    def remember(self, category, content):
+        if category not in ("preference", "project", "reference", "conversation"):
+            raise ValueError("Unknown memory category")
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("Memory content must contain text")
+        ident = str(uuid.uuid4())
+        with self.db:
+            self.db.execute("INSERT INTO memories VALUES(?,?,?,?,?)", (ident, category, content, 1, now()))
+        return ident
+
+    def memories(self, query="", category=None):
+        return [dict(r) for r in self.db.execute(
+            "SELECT * FROM memories WHERE instr(lower(content),lower(?))>0 AND (? IS NULL OR category=?) ORDER BY updated,id",
+            (query, category, category))]
+
+    def edit_memory(self, ident, content, expected_version):
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("Memory content must contain text")
+        with self.db:
+            cur = self.db.execute(
+                "UPDATE memories SET content=?,version=version+1,updated=? WHERE id=? AND version=?",
+                (content, now(), ident, expected_version))
+            if cur.rowcount != 1:
+                raise ValueError("Memory missing or version changed")
+
+    def delete_memory(self, ident):
+        with self.db:
+            return self.db.execute("DELETE FROM memories WHERE id=?", (ident,)).rowcount == 1

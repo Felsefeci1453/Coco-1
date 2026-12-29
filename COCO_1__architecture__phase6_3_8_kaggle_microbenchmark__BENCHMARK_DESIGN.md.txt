@@ -1,0 +1,31 @@
+# Benchmark design
+
+## Questions
+
+Measure whether the three proposed decoder configurations can execute a forward/backward AdamW step on the actual assigned GPU, and measure their empirical latency, tokens/second, peak allocated/reserved VRAM, and host RSS. This is an engineering microbenchmark only; it does not compare model quality.
+
+## Model and inputs
+
+The benchmark-only implementation follows the copied Phase 6.3.6 proposal dimensions and verifies the proposal parameter totals at runtime. Inputs are seeded, randomly generated token IDs in `[0, 32000)`. There is no corpus access in the compute benchmark. Loss is next-token cross entropy on the generated IDs. Weights and optimizer state exist only in memory and are discarded at process exit.
+
+## Matrix
+
+For each candidate, FP16 and BF16 if reported supported, checkpointing off/on, context 1024/2048/4096, and per-device batch 1/2/4 are attempted until the configured time budget. Defaults: 2 warmup steps, 5 timed steps per window, 3 windows, fixed seed 638, 90 minute budget. The standalone script currently runs on CUDA device 0 only. Multi-GPU is explicitly outside this package’s measured scope.
+
+The script picks one available PyTorch SDPA implementation using a GQA probe, then holds it fixed for the matrix. If forced kernels cannot be selected, the recorded backend is PyTorch SDPA default and the implementation may explicitly repeat K/V heads when native GQA is unavailable. Inspect the recorded backend before comparing results.
+
+## Timing and memory
+
+CUDA devices are synchronized around every timed training step. Per-window step times and throughput are retained; summary throughput is total tokens divided by mean step time. Peak VRAM is recorded after resetting peak counters before each window. Host RSS is sampled after each window where `/proc/self/statm` is available. OOM/error/not-run configurations are recorded rather than omitted from `RESULTS.csv`.
+
+## Projection limits
+
+Duration projections for 5B, 10B, 20B, 50B, 100B, and 150B tokens and 10/20/30/60/168 GPU-hours per week are generated only from successful measured throughput rows. The calculation assumes a constant measured throughput, no downtime, and zero overhead by default. These are arithmetic projections, not training forecasts; real training changes throughput and introduces validation, checkpointing, data, and operational costs.
+
+## Data-loader test
+
+`SCRIPTS/data_loader_benchmark.py` is separate. It reads only already-present Phase 6.3.3 training `.u16le` shards, validates manifest split and optional SHA-256, and reports read throughput. It refuses non-training manifests and does not discover or fetch data. Do not attach/upload project shards to Kaggle for this benchmark. Its Kaggle result remains not run unless approved data is independently made available under project policy.
+
+## Known limitations
+
+No original trainer implementation exists to benchmark. The reference implementation may differ from a future COCO training stack, and PyTorch version/kernel behavior can change results. `DataParallel`, distributed training, communication overhead, real data loading on Kaggle, interruptions, quota, and scheduled availability are not measured. Results from one accelerator do not establish multi-GPU scaling or full-run feasibility.

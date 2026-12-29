@@ -1,0 +1,32 @@
+# Pinned llama.cpp compatibility assessment
+
+## Scope and evidence
+
+Reviewed the project-local Git object at exact commit `7b923e60af99239b876f33c192b736623ab573cf` (tag v1.2.0). The current checkout is a different revision; no source was changed. Evidence inspected with `git cat-file`/`git grep` includes:
+
+- `conversion/__init__.py`: `LlamaForCausalLM` resolves to the `llama` converter family.
+- `conversion/llama.py`: Llama converter implementation and Llama-family tensor mappings.
+- `conversion/base.py`: conversion of `num_attention_heads` and optional `num_key_value_heads` from model hparams.
+- `gguf-py/gguf/constants.py`: `MODEL_ARCH.LLAMA` maps to GGUF architecture string `llama` and its required tensor set.
+- `src/models/llama.cpp`: runtime Llama graph uses RMSNorm, RoPE and query/KV head counts; the graph accepts `n_head_kv` and standard gated FFN tensors.
+- Phase 6.3.5 source review documents model converter dispatch, vocabulary metadata and runtime architecture selection.
+
+## Candidate-by-candidate
+
+| Candidate | Architecture mapping | Converter/runtime conclusion | Status |
+|---|---|---|---|
+| A | `LlamaForCausalLM` → `llama`; MHA (KV heads = query heads) | Matches the standard dense Llama tensor and graph path most directly. | Strongest source-level mapping; no actual conversion or load test. |
+| B | Same converter/runtime; GQA with 16 Q / 8 KV | Pinned converter has an optional KV-head hparam path and runtime accepts separate Q/KV head counts. | Supported component shape at source level; no model conversion or numerical parity test. |
+| C | Same converter/runtime; GQA with 16 Q / 4 KV | Same standard GQA mechanisms; group ratio is 4. | Supported component shape at source level; no model conversion or numerical parity test. |
+
+No draft uses sliding-window attention, MoE, custom norm, nonstandard positional encoding, or custom FFN. All use rotary dimensions equal to head dimension (128), no scaling, theta 10,000, RMSNorm epsilon 1e-5, standard Q/K/V/O and gate/up/down projections, no biases, and untied embeddings. These settings are chosen to remain in the ordinary Llama family. Export still depends on exact checkpoint tensor names, dimensions, tokenizer metadata, and converter assumptions.
+
+## GGUF expectations
+
+The converter would need to emit the `llama` architecture metadata and the standard Llama tensor names/shapes. Relevant metadata includes layer count, embedding length, feed-forward length, attention head count, KV head count, context length, RMSNorm epsilon, RoPE dimension count/base, and vocabulary/pre-tokenizer/token IDs. Source weights must use the expected HF Llama structure (embedding, per-layer input/post-attention norms, q/k/v/o projections, gate/up/down projections, final norm, and untied `lm_head`). The exact source tensor names and conversion transforms must be confirmed against a tiny initialized reference model before any full checkpoint work.
+
+The exact 32K tokenizer has not been selected. Candidate token lists and special IDs differ. A valid architecture config cannot fill BOS/EOS/PAD values until tokenizer and sequence policy are approved. Tokenizer parity, vocab-only load, full GGUF conversion, tensor equivalence, quantization, and inference are all **not tested**. Therefore this phase establishes only source-level architecture mapping, not COCO GGUF compatibility.
+
+## Additional engineering burden
+
+If the design remains as specified, likely burden is HF model implementation/config, training kernel validation, converter smoke test, and reference-vs-GGUF numerical parity. Any changes such as custom RoPE/scaling, nonstandard tensor orientation, weight tying unsupported by the intended converter path, or a new attention/FFN variant would expand this into converter and potentially C++ graph/kernel work. No custom llama.cpp patch is proposed here.

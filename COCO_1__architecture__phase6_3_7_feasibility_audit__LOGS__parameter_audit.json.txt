@@ -1,0 +1,87 @@
+{
+  "status": "passed",
+  "method": "independent tensor-shape arithmetic from copied candidate configs",
+  "candidates": {
+    "A_maximum_compatibility": {
+      "config": "candidate_A.json",
+      "parameters": 940640256,
+      "components": {
+        "token_embedding": 65536000,
+        "attention_q": 67108864,
+        "attention_k": 67108864,
+        "attention_v": 67108864,
+        "attention_o": 67108864,
+        "ffn_gate": 180355072,
+        "ffn_up": 180355072,
+        "ffn_down": 180355072,
+        "layer_norm_scales": 65536,
+        "final_norm_scale": 2048,
+        "lm_head": 65536000
+      },
+      "hidden_size": 2048,
+      "layers": 16,
+      "query_heads": 16,
+      "kv_heads": 16,
+      "head_dim": 128,
+      "intermediate_size": 5504,
+      "vocab_size": 32000,
+      "embedding_tied": false,
+      "normalization": "rmsnorm",
+      "rope_theta": 10000.0
+    },
+    "B_balanced_gqa": {
+      "config": "candidate_B.json",
+      "parameters": 980494336,
+      "components": {
+        "token_embedding": 65536000,
+        "attention_q": 75497472,
+        "attention_k": 37748736,
+        "attention_v": 37748736,
+        "attention_o": 75497472,
+        "ffn_gate": 207618048,
+        "ffn_up": 207618048,
+        "ffn_down": 207618048,
+        "layer_norm_scales": 73728,
+        "final_norm_scale": 2048,
+        "lm_head": 65536000
+      },
+      "hidden_size": 2048,
+      "layers": 18,
+      "query_heads": 16,
+      "kv_heads": 8,
+      "head_dim": 128,
+      "intermediate_size": 5632,
+      "vocab_size": 32000,
+      "embedding_tied": false,
+      "normalization": "rmsnorm",
+      "rope_theta": 10000.0
+    },
+    "C_local_inference_gqa4": {
+      "config": "candidate_C.json",
+      "parameters": 907102208,
+      "components": {
+        "token_embedding": 65536000,
+        "attention_q": 83886080,
+        "attention_k": 20971520,
+        "attention_v": 20971520,
+        "attention_o": 83886080,
+        "ffn_gate": 188743680,
+        "ffn_up": 188743680,
+        "ffn_down": 188743680,
+        "layer_norm_scales": 81920,
+        "final_norm_scale": 2048,
+        "lm_head": 65536000
+      },
+      "hidden_size": 2048,
+      "layers": 20,
+      "query_heads": 16,
+      "kv_heads": 4,
+      "head_dim": 128,
+      "intermediate_size": 4608,
+      "vocab_size": 32000,
+      "embedding_tied": false,
+      "normalization": "rmsnorm",
+      "rope_theta": 10000.0
+    }
+  }
+}

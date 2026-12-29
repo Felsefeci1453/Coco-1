@@ -1,0 +1,20 @@
+# Training-time scenarios
+
+No current Kaggle session, quota, GPU count, or measured candidate throughput was available in project evidence. The scenarios below assume one hypothetical GPU, 168 available GPU-hours per GPU per week, 80% effective utilization, and the listed *per-GPU* throughput. 168 hours is a continuous-availability illustration, not a verified service allowance. All candidates use the same hypothetical throughput to normalize the comparison; actual throughput can vary by candidate and hardware.
+
+| Assumed tokens/s/GPU | Effective tokens/s | Weekly tokens | Weeks for 150B | Active GPU-hours total |
+|---:|---:|---:|---:|---:|
+| 100 | 80 | 48,384,000 | 3,100.20 | 520,833.33 |
+| 250 | 200 | 120,960,000 | 1,240.08 | 208,333.33 |
+| 500 | 400 | 241,920,000 | 620.04 | 104,166.67 |
+| 1,000 | 800 | 483,840,000 | 310.02 | 52,083.33 |
+
+These figures are arithmetic examples only, not benchmarks, quota claims, or completion promises. For a different allocation, enter the measured throughput and available GPU hours into `TRAINING_TIME_CALCULATOR.py`. Its scaling assumes every GPU sustains the specified per-GPU rate; communication and scaling efficiency are not modeled. Run, for example:
+
+`TRAINING_TIME_SCENARIOS.csv` expands those four scenarios to all three candidate labels. They are numerically identical because no candidate-specific measured throughput exists; this avoids implying a speed difference that has not been measured.
+
+```powershell
+python .\TRAINING_TIME_CALCULATOR.py --gpus 1 --gpu-hours-per-week-per-gpu 168 --tokens-per-second-per-gpu 250 --utilization 0.8 --target-tokens 150000000000
+```
+
+Use only a measured throughput from the exact candidate, sequence length, batch, precision, training code, and hardware being assessed. The 6ND compute estimates are not substituted for throughput measurements.

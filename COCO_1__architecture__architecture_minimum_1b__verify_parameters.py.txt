@@ -1,0 +1,52 @@
+"""CPU arithmetic verification; optionally instantiate HF models on the meta device."""
+import argparse
+import csv
+import json
+import math
+import runpy
+from pathlib import Path
+
+root = Path(__file__).resolve().parent
+parser = argparse.ArgumentParser()
+parser.add_argument('--meta', action='store_true', help='Verify actual HF parameters with installed torch and transformers')
+args = parser.parse_args()
+config = json.loads((root/'UPDATED_MODEL_CONFIGS.json').read_text(encoding='utf-8'))
+reference = runpy.run_path(str(root.parent/'phase6_3_6_architecture_design'/'PARAMETER_COUNTING.py'))['count']
+rows = []
+for name, settings in config['candidates'].items():
+    c = config['common'] | settings
+    h, f, l, q, k, d, v = (c[x] for x in ('hidden_size','intermediate_size','num_hidden_layers','num_attention_heads','num_key_value_heads','head_dim','vocab_size'))
+    assert h == q*d and q % k == 0 and d % 2 == 0
+    assert not c['attention_bias'] and not c['mlp_bias']
+    # Enumerate individual parameter tensor shapes, excluding shared aliases.
+    shapes = {'embedding': [(v,h)], 'attention': [], 'feed_forward': [], 'normalization': [(h,)],
+              'output_head_unique': [] if c['tie_word_embeddings'] else [(v,h)]}
+    for _ in range(l):
+        shapes['attention'].extend([(q*d,h),(k*d,h),(k*d,h),(h,q*d)])
+        shapes['feed_forward'].extend([(f,h),(f,h),(h,f)])
+        shapes['normalization'].extend([(h,),(h,)])
+    parts = {key: sum(math.prod(s) for s in value) for key, value in shapes.items()}
+    total = sum(parts.values())
+    closed = v*h + l*(2*h*q*d + 2*h*k*d + 3*h*f + 2*h) + h + (0 if c['tie_word_embeddings'] else v*h)
+    assert total == closed == reference(c)['unique_trainable_parameters']
+    if total < config['minimum_trainable_language_parameters']:
+        raise ValueError(f'{name} violates the minimum')
+    if args.meta:
+        import torch
+        from transformers import LlamaConfig, LlamaForCausalLM
+        with torch.device('meta'):
+            model = LlamaForCausalLM(LlamaConfig(**c))
+        actual = sum(p.numel() for p in model.parameters() if p.requires_grad)
+        assert actual == total, (name, actual, total)
+        del model
+    rows.append(dict(candidate=name, **parts, total_trainable=total,
+        above_minimum=total-config['minimum_trainable_language_parameters'],
+        kv_fp16_mib_4k=2*l*4096*k*d*2/2**20,
+        weights_fp16_gib=total*2/2**30, adamw_16byte_gib=total*16/2**30,
+        meta_verified=args.meta))
+with (root/'UPDATED_PARAMETER_COMPARISON.csv').open('w', encoding='utf-8', newline='') as f:
+    writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+    writer.writeheader()
+    writer.writerows(rows)
+for row in rows:
+    print(row['candidate'], row['total_trainable'])

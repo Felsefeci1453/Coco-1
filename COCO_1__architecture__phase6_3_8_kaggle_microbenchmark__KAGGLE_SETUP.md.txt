@@ -1,0 +1,18 @@
+# Kaggle setup and run
+
+1. Open a **private** Kaggle notebook and manually enable an available GPU accelerator. Confirm the account/session limits in Kaggle’s UI; the script cannot reliably report quota.
+2. Use the supplied `COCO_1_PHASE_6_3_8_MICROBENCHMARK.ipynb`. The notebook embeds the standalone script, uses only synthetic token IDs, and does not attach a dataset.
+3. Run its cells. It requires the PyTorch already provided by the runtime. No package install, model download, dataset download, or network call is needed.
+4. The initial run uses CUDA device 0 and a 90-minute wall-clock budget. If a session limit is shorter, edit the documented CLI time budget and preserve the resulting configuration in the report.
+5. Download `phase6_3_8_results.zip` from the notebook output. It contains environment and benchmark outputs only. Do not add project corpora or secrets.
+6. Verify `RESULTS.json` statuses and compare its run configuration with the report before interpreting any measurement.
+
+## Standalone alternative
+
+In a Kaggle notebook cell, place `kaggle_microbenchmark.py` in `/kaggle/working`, then run:
+
+```text
+!python /kaggle/working/kaggle_microbenchmark.py --output-dir /kaggle/working/phase6_3_8_results --time-budget-minutes 90
+```
+
+The optional loader script is not part of the notebook’s automatic run. Run it only if training shards are already present and their use is authorized; never attach the project corpus merely to run this benchmark.

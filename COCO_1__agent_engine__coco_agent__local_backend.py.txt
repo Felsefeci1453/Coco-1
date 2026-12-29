@@ -1,0 +1,26 @@
+"""Optional CPU-first llama.cpp Python inference adapter."""
+from pathlib import Path
+
+
+class LlamaCppBackend:
+    def __init__(self, model_path, context_size=2048, *, factory=None):
+        path = Path(model_path)
+        if not path.is_file():
+            raise FileNotFoundError(path)
+        if context_size < 1:
+            raise ValueError("Context size must be positive")
+        if factory is None:
+            try:
+                from llama_cpp import Llama
+            except ImportError as exc:
+                raise RuntimeError("Install llama-cpp-python to use this adapter") from exc
+            factory = Llama
+        self.model = factory(model_path=str(path.resolve()), n_ctx=context_size, n_gpu_layers=0,
+                             verbose=False)
+
+    def generate(self, messages):
+        response = self.model.create_chat_completion(messages=messages, temperature=0)
+        content = response["choices"][0]["message"]["content"]
+        if not isinstance(content, str):
+            raise ValueError("Model returned no text content")
+        return content

@@ -1,0 +1,9 @@
+# Tekilleştirme doğrulaması
+
+Eşleştirme anahtarı NFC ve boşluk normalizasyonu sonrası SHA256 değeridir. Yakın eşleşme, beş sözcüklü parçaların Jaccard benzerliğinde en az 0,85 eşik kullanır. Pilot içi kaynaklar aynı havuzda karşılaştırılır. Önceki sürümlere karşı tam eşleşme, yakın eşleşme ve Tatoeba cümle kimliği kontrolü uygulanır.
+
+Kontrollü örnekler NFC/boşluk eşleşmesini, kaynaklar arası tam eşleşmeyi, küçük eklemeli yakın eşleşmeyi ve ilgisiz metinleri sınar. Gerçek taramada 118.107 eski kayıt satırı okundu. Bazı eski dosyalar örtüşen sürümler içerdiği için bu sayı benzersiz belge sayısı değildir.
+
+Kaydedilen reddetmeler 30 tam eşleşme, 1 ek eski veri yakın eşleşmesi, 27 cümle kimliği örtüşmesi, 6 kısa kayıt ve 1 inceleme/sentetik durumdur. Toplam 65 kayıt reddedildi. 30 tam eşleşme yerel OASST verisinde görüldü. Kaynak içi ve eski veri eşleşmelerinin tümü için anlamsal eşdeğerlik garantisi yoktur.
+
+Beş sözcüklü eşleşme çeviri eşdeğerlerini, parçalı alıntıları ve yeniden ifade edilmiş metinleri kaçırabilir. Aynı kitap/yazar için kapsamlı bir kimlik grafiği kurulmadı. Büyük alım öncesinde kaynak ve eser kimlikleriyle bölüm düzeyi kontrol ve insan örneklemesi gerekir.

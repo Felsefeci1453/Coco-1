@@ -1,0 +1,47 @@
+"""In-memory demonstration tools. No external operations are implemented."""
+from collections import Counter
+import re
+from .contracts import Step
+
+
+def text_argument(arguments):
+    if set(arguments) != {"text"} or not isinstance(arguments["text"], str):
+        raise ValueError("Expected one string argument named text")
+    return arguments["text"]
+
+
+def word_count(arguments):
+    text = text_argument(arguments)
+    return {"words": len(re.findall(r"\S+", text)), "characters": len(text)}
+
+
+def frequent_words(arguments):
+    text = text_argument(arguments)
+    words = re.findall(r"[^\W\d_]+", text.casefold(), flags=re.UNICODE)
+    return {"frequencies": Counter(words).most_common(5)}
+
+
+class Registry:
+    def __init__(self, tools=None):
+        self.tools = dict(tools or {})
+
+    def call(self, step):
+        if step.tool not in self.tools:
+            raise ValueError(f"Unknown tool: {step.tool}")
+        result = self.tools[step.tool](step.arguments)
+        if not isinstance(result, dict):
+            raise ValueError("Tool result must be an object")
+        return result
+
+
+def demo_registry():
+    return Registry({"word_count": word_count, "frequent_words": frequent_words})
+
+
+class DemoPlanner:
+    """Deterministic stand-in for a future local inference adapter."""
+    def plan(self, objective):
+        if not isinstance(objective, str) or not objective.strip():
+            raise ValueError("Objective must contain text")
+        return [Step("word_count", {"text": objective}),
+                Step("frequent_words", {"text": objective})]

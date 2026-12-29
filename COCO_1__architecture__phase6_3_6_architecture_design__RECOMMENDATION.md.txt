@@ -1,0 +1,7 @@
+# Provisional recommendation (not a selection)
+
+Candidate B is a reasonable **first experiment proposal**: it keeps ordinary Llama components, reaches approximately 0.98B parameters, and cuts theoretical FP16 KV payload from 512 MiB to 288 MiB per sequence at 4096 tokens compared with Candidate A. Its 16 query / 8 KV head arrangement is a moderate GQA choice. This is not evidence that B yields the best Turkish quality, reasoning, coding ability, training stability, or speed.
+
+Keep Candidate A as the compatibility-first control. Keep Candidate C as the lower-cache ablation if local inference memory is the dominant concern; its 160 MiB theoretical FP16 cache is smallest, but four query heads share each KV head and it is the deepest proposal. Compare the three only after tokenizer approval, a real reference implementation, a small correctness run and equal-data/equal-token training measurements. No candidate is selected by this report.
+
+Human decisions still required include tokenizer/vocabulary and exact special-token IDs; context and sequence packing policy; model objective and data mixture; architecture and tying; numeric precision; initialization; training framework/kernels; evaluation gates; and deployment target/quantization. The 150B-token target needs a separate hardware, wall-clock and budget review. Do not start full pretraining from these drafts.

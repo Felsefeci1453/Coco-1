@@ -1,0 +1,9 @@
+# Local memory
+
+SQLite schema version 1 contains tasks, events and memories. Tasks retain objectives, plans, status, progress and errors. Events have increasing sequence numbers and record task transitions and tool results.
+
+Explicit memories have an ID, category, text, version and update time. Categories are preference, project, reference and conversation. Search uses SQLite's built-in case handling and substring matching. It does not provide full Unicode case folding or semantic retrieval.
+
+Edits require the current version to prevent overwriting a newer edit. Deletion removes the current memory row. There is no automatic retention schedule, historical memory revision store, backup management or automatic conversation summarization. Tasks and events remain until the database is managed separately.
+
+The database is ordinary local SQLite. It is not encrypted and does not automatically detect sensitive content. The engine does not automatically save inferred preferences or references.

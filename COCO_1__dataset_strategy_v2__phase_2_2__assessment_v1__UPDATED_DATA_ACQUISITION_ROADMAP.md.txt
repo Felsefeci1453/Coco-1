@@ -1,0 +1,9 @@
+# Veri edinimi yol haritası
+
+1. İnsan incelemesiyle her eser ve revizyonun lisansını, atıf gereksinimini, eğitim ve ticari kullanım koşullarını kaydedin. Hakları belirsiz belgeleri karantinada tutun.
+2. Edebiyatta farklı yazarlar ve dönemler için doğrulanmış baskılar bulun. Baskı ve alıntı haklarını ayrı kontrol edin.
+3. Doğal Türkçe konuşma için açık rıza ve veri kullanım koşulları belgelenmiş kamusal veri arayın. Özel mesajları toplamayın. Kişisel veri taramasını insan denetimiyle destekleyin.
+4. Matematik, bilim ve programlama için lisanslı ders kitapları ve teknik belgeler seçin. Şekil açıklamalarını, formül kaybını ve kod biçimini denetleyin.
+5. Çeviride çift yönlü hizalama, anlam, akıcılık ve hakları iki dilli değerlendiricilere örnekletin. Tek kaynak yoğunluğunu sınırlandırın.
+6. Kaynak, eser, yazar ve belge kimlikleriyle bağımsız değerlendirme ayrımı yapın. Yakın kopyaları ve alıntı zincirlerini inceleyin.
+7. Yalnızca insan onayından sonra daha büyük pilot önerin. Benzersiz ve onaylı token arzı ölçülmeden 150B hedefine ulaşılabilirlik iddiasında bulunmayın. Mevcut karışımı değiştirmeyin.

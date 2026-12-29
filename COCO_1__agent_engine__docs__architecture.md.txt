@@ -1,0 +1,25 @@
+# Task-engine architecture
+
+## Flow
+
+1. The CLI creates a pending task in SQLite.
+2. A local worker claims the task and asks a planner for a list of steps.
+3. The engine validates the plan shape and step count.
+4. Each demonstration tool runs in a child process with a time limit.
+5. Results and progress are recorded as events. The task ends as completed, failed, cancelled or interrupted.
+
+The registry maps tool names to Python callables. Each demonstration tool checks its expected arguments. The engine retries only an explicit `RetryableError` and only up to the configured limit. The default limits are 20 steps, one retry and 10 seconds per tool attempt.
+
+## Model separation
+
+The engine accepts a planner protocol. `DemoPlanner` produces fixed word-statistics steps. `JsonPlanner` translates an inference backend's JSON response into steps. The optional `LlamaCppBackend` loads a caller-supplied local model with CPU layers selected. Real model output quality and chat templates require integration testing.
+
+## Execution and recovery
+
+Task claims and progress are stored in SQLite. A second worker cannot claim an already running task. Cancellation is checked between steps and while waiting for a tool process. A timed-out or cancelled child is stopped. The timeout includes child startup.
+
+Planning itself is synchronous and has no deadline. Tool result checks establish the expected object shape, and individual tools determine their own result meaning. The engine has no general semantic verifier.
+
+An unexpected worker exit can leave a task marked running. After confirming the worker has stopped, an operator can mark it interrupted. There is no automatic replay or checkpoint resumption. Submit a new task if another run is needed. The stored next-step index is for inspection.
+
+SQLite keeps the setup simple for one Windows PC. Multiple workers may contend on database writes. A process per tool adds startup overhead, particularly on Windows. The process runner is intended for small demonstration results.

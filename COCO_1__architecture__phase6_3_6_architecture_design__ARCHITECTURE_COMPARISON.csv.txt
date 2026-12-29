@@ -1,0 +1,4 @@
+candidate,parameters,hidden_size,layers,query_heads,kv_heads,head_dim,intermediate_size,attention,embedding_tying,fp16_kv_mib_b1_4096,int8_payload_kv_mib_b1_4096,design_intent,tradeoff
+A,940640256,2048,16,16,16,128,5504,MHA,false,512,256,established Llama-like attention path,largest KV and attention projection budget; shortest depth
+B,980494336,2048,18,16,8,128,5632,GQA 2 query groups per KV head,false,288,144,balanced parameter allocation and KV reduction,GQA has fewer KV weights and requires validated GQA training implementation
+C,907102208,2048,20,16,4,128,4608,GQA 4 query groups per KV head,false,160,80,lowest cache payload and more layers,more depth; narrowest KV sharing may alter quality and must be measured
