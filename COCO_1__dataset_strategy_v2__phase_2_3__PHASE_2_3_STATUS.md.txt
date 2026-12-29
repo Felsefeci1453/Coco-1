@@ -1,0 +1,43 @@
+# Phase 2.3 — İlk edinim raporu
+
+## Sonuç
+
+İlk küçük parti indirildi. Son çevrimdışı işleme sonucu `batches/batch_005/metrics.json` içinde bulunur. Eğitim ve değerlendirme için onaylı veri henüz yoktur.
+
+| Ölçüm | Sonuç |
+|---|---:|
+| İndirilen HTTP yanıt gövdesi | 1.047.234 bayt |
+| İşlenen belge | 7 |
+| İşlenen token | 32.582 |
+| Belge düzeyinde lisansı doğrulanmış | 0 |
+| Eğitim onaylı token | 0 |
+| Değerlendirme onaylı token | 0 |
+| Karantinadaki belge | 7 |
+| Kalite/dil/kopya nedeniyle reddedilen | 0 |
+| Saptanan tam/yakın kopya | 0 |
+
+İlk parti 30.755 token içeriyordu. Diyalog öğelerinin çıkarımı düzeltildi ve aynı ham yanıtlar yeniden işlendi. Yeni indirme yapılmadı. Parti çıktıları bağımsız veri kümeleri olarak toplanmamalıdır.
+
+## Kaynaklar ve lisans
+
+| Kaynak | İndirilen yanıt baytı | Belge | İşlenen token |
+|---|---:|---:|---:|
+| Türkçe Vikikaynak | 58.752 | 3 | 9.566 |
+| Türkçe Vikipedi | 424.703 | 3 | 7.728 |
+| İngilizce Vikipedi | 563.779 | 1 | 15.288 |
+
+Türkçe toplamı 17.294 tokendir. Türkçe edebiyat 9.566, matematik 1.511, bilim 255 ve bilgisayar bilimi 5.962 token olarak etiketlendi. Bilgisayar bilimi yazısı programlama kategorisinde bir başlangıç örneğidir ve kaynak kodu külliyatı değildir. İngilizce coğrafya yazısı 15.288 tokendir.
+
+[Wikimedia kullanım koşulları](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use#Licensing_of_Content) ve [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/legalcode) kaynak düzeyinde incelendi. İlk edebiyat seçimleri Ömer Seyfettin eserleridir. Her belgenin dış alıntıları, katkıcı atfı, eğitim ve yeniden dağıtım koşulları ayrıca incelenmelidir. Lisans kapsamı dışında kalan içerikler için izin varsayılmadı. Eğitim onayı verilmedi. Belgeye özgü indirme incelemesi kapısı sonraki indirmeler için etkinleştirildi.
+
+## Bütünlük ve depolama
+
+Resmî tokenizer SHA256 değeri doğrulandı. Tam ve yakın kopya taraması Phase 2.2 ile release_v6 eğitim, sıkı değerlendirme ve Tatoeba arşivlerini kapsadı. Eşik beş sözcüklü Jaccard 0,85'tir. Çeviri ve aynı eser sızıntısını bu yöntem tek başına dışlamaz.
+
+Yerel `audit.py` denetiminde 71 SHA256 karşılaştırması geçti, hata bulunmadı. Yeni hattın ölçülen dosya boyutu denetim anında 2.505.547 bayttı. 80 GB kalıcı bütçeden kalan 79.997.494.453 bayttı. 10 GB rezerv ayrıldı. Diskte ölçülen boş alan 133.712.080.896 bayttı. Rapor dosyaları ve sonraki disk işlemleri bu değerleri değiştirebilir. GB ondalık birimdir.
+
+## Doğrulama ve sonraki adımlar
+
+Altı birim testi geçti. İnceleme kapısı, metin çıkarımı, kalite ve dil sezgiseli, kopya kontrolü ve tokenizer bütünlüğü test edildi. Gerçek indirme yalnızca ilk küçük partide yapıldı. Tam ölçekli kesinti/devam ve uzun süreli depolama testleri yapılmadı.
+
+Önce belgeye özgü hak ve gizlilik incelemelerini tamamlayın. Yeni kaynakları ancak eğitim ve yeniden dağıtım dayanakları kaydedildikten sonra ekleyin. Ardından farklı Türkçe eserler, eğitim metinleri, gerçek teknik belgeler ve başka diller için kaynak taraması yapın. V2 karışımı projede onay bekleyen öneri durumundadır. 150 milyar hedefi işlenen eğitim tokenı sayısıdır. Bu küçük parti, hedefin karşılanabileceğini veya 80 GB'a sığacağını göstermez.

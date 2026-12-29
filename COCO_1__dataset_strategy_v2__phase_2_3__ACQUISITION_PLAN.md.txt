@@ -1,0 +1,25 @@
+# Phase 2.3 — Veri edinim planı
+
+## Başlangıç durumu
+
+Phase 2.2 değerlendirmesinde 489 belge ve 40.994 birleşik token bulunuyor. Eğitim onaylı arz sıfırdır. V2 karışım dosyasının durumu öneri ve insan onayı bekliyor. Bu çalışma oranları değiştirmez. 150 milyar hedefi eğitim sırasında işlenen token sayısıdır; benzersiz veri arzı değildir.
+
+## Uygulama
+
+1. Kaynak ve belirli belge sürümü için lisans, eğitimde kullanım, yeniden dağıtım, atıf ve istisnaları kaydedin. Kamuya açık olmak tek başına izin değildir. Belirsiz kaynakları indirme listesine almayın.
+2. Küçük, sınırlandırılmış ilk partiyle başlayın. Kaynak başına kota uygulayın. Önce Türkçe doğal metin ve eğitim, ardından bilim, matematik ve programlama kaynaklarını inceleyin. İngilizce ve diğer dilleri V2 kategorilerine göre ayrı izleyin.
+3. Ham yanıtları, işlenmiş belgeleri, lisansı incelenen belgeleri ve eğitim onaylı veriyi ayrı tutun. Ham yanıtları SHA256 ile kaydedin. Başarısız indirmeler yeniden başlatılabilir. Kaynak ve belge izinleri doğrulanmadan eğitim onayı verilmez.
+4. Resmî tokenizer ile özel token eklemeden sayın. Unicode metni değiştirmeyin. Tam ve yakın kopyaları, dil uyumsuzluğunu ve bozulmayı raporlayın. İnsan incelemesi gerektiren belgeleri karantinada tutun.
+5. Her parti sonunda gerçek bayt, belge, ret, onay ve token sayılarını raporlayın. Kaynak düzeyinde eğitim ve değerlendirme ayrımını koruyun.
+
+## Depolama ve sınırlar
+
+90 GB toplam bütçenin en az 10 GB bölümü geçici dosya, günlük ve işlem payıdır. Kalıcı veri için en fazla 80 GB kullanılabilir. GB ondalık birimdir. Gerçek boş disk alanı ayrıca kontrol edilir. Bu bütçe 150 milyar benzersiz tokenın sığacağını göstermez. İlk parti küçük bir doğrulama koşusudur. Ölçülen bayt/token oranı kaynaklara göre değişir.
+
+## Haklar
+
+CC lisansı tek başına üçüncü taraf alıntıların veya kişisel verilerin kullanım iznini sağlamaz. Wikimedia metinlerinde sürüm bağlantısı ve katkıcı atfı tutulur. CC BY-SA 4.0 koşulları ve istisnalar belge bazında incelenir. Eğitim izni ve dağıtım kararı ayrı kaydedilir. Kaynak koşulları için https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use ve https://creativecommons.org/licenses/by-sa/4.0/legalcode kullanılır. İncelenmemiş metin eğitim arzına eklenmez.
+
+## Koruma
+
+Önceki sürümler, masaüstü uygulaması, B3 ve tokenizer değiştirilmez. Eğitim veya GPU işlemi başlatılmaz.

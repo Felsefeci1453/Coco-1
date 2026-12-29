@@ -1,0 +1,88 @@
+{
+  "measured_utc": "2026-12-27T18:35:30.578426+00:00",
+  "phase_path": "C:\\Users\\pc\\Documents\\Coco-1\\COCO_1\\dataset_strategy_v2\\phase_2_3",
+  "logical_file_count": 93,
+  "phase_logical_bytes": 2525412,
+  "top_level_logical_bytes": {
+    "acquire.py": 20432,
+    "ACQUISITION_PLAN.md": 2571,
+    "audit.py": 1619,
+    "PHASE_2_3_STATUS.md": 3452,
+    "README.md": 4660,
+    "sources.json": 2202,
+    "test_acquire.py": 4186,
+    "investigation_005": 16413,
+    "state": 1051936,
+    "batches": 1417941
+  },
+  "total_budget_bytes": 90000000000,
+  "reserve_bytes": 10000000000,
+  "remaining_persistent_budget_bytes": 79997474588,
+  "volume_total_bytes": 479009435648,
+  "volume_used_bytes": 347376902144,
+  "volume_free_bytes": 131632533504,
+  "journal_response_body_bytes": 1047234,
+  "document_text_hash_checks": [
+    {
+      "doc_id": "tr_wikisource:151645",
+      "matches": true
+    },
+    {
+      "doc_id": "tr_wikisource:151670",
+      "matches": true
+    },
+    {
+      "doc_id": "tr_wikisource:169450",
+      "matches": true
+    },
+    {
+      "doc_id": "tr_wikipedia:37866179",
+      "matches": true
+    },
+    {
+      "doc_id": "tr_wikipedia:34273226",
+      "matches": true
+    },
+    {
+      "doc_id": "tr_wikipedia:38732541",
+      "matches": true
+    },
+    {
+      "doc_id": "en_wikipedia:1390592353",
+      "matches": true
+    }
+  ],
+  "cached_revision_extraction_checks": [
+    {
+      "doc_id": "tr_wikisource:151645",
+      "matches": true
+    },
+    {
+      "doc_id": "tr_wikisource:151670",
+      "matches": true
+    },
+    {
+      "doc_id": "tr_wikisource:169450",
+      "matches": true
+    },
+    {
+      "doc_id": "tr_wikipedia:37866179",
+      "matches": true
+    },
+    {
+      "doc_id": "tr_wikipedia:34273226",
+      "matches": true
+    },
+    {
+      "doc_id": "tr_wikipedia:38732541",
+      "matches": true
+    },
+    {
+      "doc_id": "en_wikipedia:1390592353",
+      "matches": true
+    }
+  ],
+  "cache_hashes_checked": 14,
+  "cache_hashes_matching": 14,
+  "scope": "Yalnızca Phase 2.3 dizinindeki mantıksal dosya boyutları. Bu anlık ölçüm raporun kendisi yazılmadan önce alınır."
+}

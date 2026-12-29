@@ -1,0 +1,1 @@
+{"batchcomplete":true,"query":{"pages":[{"pageid":7235,"ns":0,"title":"Diyet","revisions":[{"revid":151645,"parentid":140750,"timestamp":"2022-08-11T05:22:00Z","sha1":"64d0945d21fb98003a0cde8619262cc230723bb1"}]}]}}

@@ -1,0 +1,102 @@
+# Phase 2.3 — batch_005 lisans ve depolama incelemesi
+
+**İnceleme tarihi:** 27 Aralık 2026 (UTC+03). **Karar:** Yedi belge de karantinada kalır. Bu inceleme hiçbir belgeyi eğitim veya değerlendirme için onaylamaz. İnceleme bir hukuki görüş değildir.
+
+## Kapsam ve yöntem
+
+`batches/batch_005/quarantine.jsonl` içindeki metinler, revizyon kimlikleri ve SHA256 değerleri yerel önbellekle karşılaştırıldı. Kaynak sayfalar ve kalıcı bağlantıları incelendi. Wikisource için güncel sayfadaki kalıcı bağlantı revizyonla eşleştirildi; Wikipedia için revizyon bağlantıları açıldı. Sayfa düzeyindeki lisans beyanı ile özgün eser veya dış alıntı hakları ayrı değerlendirildi. Kaynak sayfayı görmek, tüm katkıcıların veya alıntıların hak sahipliğini bağımsız olarak doğrulamaz.
+
+Wikimedia [Kullanım Şartları](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use#Licensing_of_Content) katkıcının hak sahibi olduğu metin için CC BY-SA 4.0 ve GFDL seçeneklerini açıklar; ithal metinlerin ayrıca uygun lisansla ve gerekli atıfla gelmesi gerekir. [CC BY-SA 4.0 hukuk metni](https://creativecommons.org/licenses/by-sa/4.0/legalcode) kapsamında lisansın kapsadığı haklar için çoğaltma, uyarlama ve paylaşım mümkündür. Makine öğrenmesi eğitimi kategorik olarak yasaklanmaz; izin gerekip gerekmediği ve lisans yükümlülükleri kullanım, yargı alanı ve içerik kapsamına bağlıdır. [Creative Commons AI rehberi](https://creativecommons.org/using-cc-licensed-works-for-ai-training-2/) model ve çıktılar için paylaşım koşullarının hukuki değerlendirmeye bağlı olduğunu açıklar. Modelin otomatik olarak aynı lisansa tabi olduğu varsayılmadı.
+
+Yeniden dağıtım için lisans kapsamındaki içerikte uygun atıf, lisans bağlantısı, değişiklik bildirimi ve uyarlama paylaşılırsa aynı veya uyumlu lisans koşulları dikkate alınmalıdır. Salt derleme ile uyarlama ayrımı ve üçüncü taraf hakları ayrıca incelenmelidir. Revizyon bağlantısı ve sayfa geçmişi korunmalı, çıkarılan metin için dönüşüm kaydı tutulmalıdır. Önbellek sayfasındaki medya bu incelemeye dahil değildir.
+
+## Belge bazında sonuçlar
+
+Her satır 27 Aralık 2026 tarihinde incelendi. Bağlantılar özgün yayının sabitlenmiş Wikimedia revizyonuna gider; özgün basılı nüshanın bağlantısı oldukları iddia edilmez. Metin özetleri ve yerel hash değerleri batch_005 karantina dosyasında bulunur.
+
+### 1. Diyet — tr_wikisource:151645
+
+[Sabit revizyon](https://tr.wikisource.org/w/index.php?oldid=151645) · [Sayfa ve geçmiş](https://tr.wikisource.org/wiki/Diyet)
+
+- Kaynak: Ömer Seyfettin’e atfedilen Vikikaynak metni. Sayfanın kalıcı bağlantısı 151645; metin için CC Atıf-BenzerPaylaşım dipnotu var. İncelenen sayfada metni belirli bir basılı nüshaya bağlayan yeterli kaynak kanıtı doğrulanamadı.
+- Eğitim: Katkıcıların lisans kapsamındaki metni için koşullu olarak mümkün. Özgün eser ile sonradan sadeleştirilmiş veya değiştirilmiş baskı ayrımı doğrulanmadığı için bu kopya bütünüyle temizlenmiş sayılmaz.
+- Yeniden dağıtım: Lisans kapsamındaki katkılarda atıf, lisans ve değişiklik bildirimi, uyarlamada paylaşım koşulları geçerli. Özgün baskı hakları ayrı belirsiz.
+- Karar: Karantina. Taranmış ilk baskı veya güvenilir edisyonla metni karşılaştırıp modernleştirme ve atıfları doğrulayın.
+
+### 2. İlk Namaz — tr_wikisource:151670
+
+[Sabit revizyon](https://tr.wikisource.org/w/index.php?oldid=151670) · [Sayfa ve geçmiş](https://tr.wikisource.org/wiki/İlk_Namaz)
+
+- Kaynak: Ömer Seyfettin’e atfedilen Vikikaynak metni. Kalıcı bağlantı 151670 ve sayfa altı CC Atıf-BenzerPaylaşım beyanı görüldü. Belirli edisyonun kaynak ve hak zinciri doğrulanamadı.
+- Eğitim: CC kapsamındaki katkılar için koşullu mümkün; metnin tamamının aynı kapsamda olduğu kanıtlanmadı.
+- Yeniden dağıtım: Atıf ve uygun paylaşım koşulları lisans kapsamındaki metin için geçerli. Edisyon ve varsa modernleştirme hakları ayrıca incelenmeli.
+- Karar: Karantina; basılı kaynak ve metin eşleşmesi doğrulanmalı.
+
+### 3. Yalnız Efe — tr_wikisource:169450
+
+[Sabit revizyon](https://tr.wikisource.org/w/index.php?oldid=169450) · [Sayfa ve geçmiş](https://tr.wikisource.org/wiki/Yalnız_Efe)
+
+- Kaynak: Ömer Seyfettin’e atfedilen Vikikaynak metni. Sayfa açıkça kaynak belgesinin bilinmediğini ve telif bilgisinin belirsiz olduğunu bildiriyor. Kaynaksız metin ve telif bilgisi bulunmayan madde kategorileri mevcut. Bu uyarı, genel CC dipnotundan daha güçlü bir belgeye özgü belirsizliktir.
+- Eğitim: Bu nüshanın tamamı için yeterli izin kanıtı yok.
+- Yeniden dağıtım: Bu nüshanın hakları açıklığa kavuşmadan uygunluk doğrulanamaz.
+- Karar: Karantina. Kaynak nüsha ve hak zinciri bulunmadan yeni alıma veya eğitime dahil etmeyin.
+
+Ömer Seyfettin’in 1920’de öldüğüne ilişkin [TDK yayını](https://tdk.gov.tr/wp-content/uploads/2020/12/Feyzi-Ersoy-_-%C3%96MER-SEYFETT%C4%B0N-_-6-Kopya.pdf) ve [5846 sayılı Kanun, madde 27](https://www.mevzuat.gov.tr/mevzuatmetin/1.3.5846.pdf?dil=tr-tr) Türkiye’de özgün, tek yazarlı eserler için süre değerlendirmesine dayanak sağlar. Bu durum modern edisyon, çeviri, katkıcı metni veya başka ülkelerdeki hakları tek başına çözmez.
+
+### 4. Lineer cebir — tr_wikipedia:37866179
+
+[Sabit revizyon](https://tr.wikipedia.org/w/index.php?oldid=37866179) · [Katkıcı geçmişi](https://tr.wikipedia.org/w/index.php?title=Lineer_cebir&action=history)
+
+- Kaynak: Türkçe Vikipedi madde metni. Revizyon başlığı ve sayfa altı CC Atıf-AynıLisanslaPaylaş beyanı doğrulandı. Notlar ve kaynaklar özgün madde metninin her cümlesine bağımsız lisans kanıtı sağlamaz.
+- Eğitim: Topluluk metni için CC BY-SA 4.0 kapsamında koşullu mümkün. İthal veya doğrudan alıntı metinlerin kapsamı ayrıca kontrol edilmeli.
+- Yeniden dağıtım: Atıf, revizyon ve lisans bağlantısı, değişiklik bildirimi; paylaşılan uyarlamalar için aynı/uyumlu lisans koşulları.
+- Karar: Karantina; çıkarılmış metnin alıntı/ithal içerik incelemesi ve insan kararı bekleniyor.
+
+### 5. Isı — tr_wikipedia:34273226
+
+[Sabit revizyon](https://tr.wikipedia.org/w/index.php?oldid=34273226) · [Katkıcı geçmişi](https://tr.wikipedia.org/w/index.php?title=Is%C4%B1&action=history)
+
+- Kaynak: Türkçe Vikipedi’de ısı ve sıcaklık farkını ele alan madde. Revizyon ve sayfa altı lisans beyanı doğrulandı. Genel beyan dış kaynaklardan aktarılmış ifadelerin ayrı haklarını doğrulamaz.
+- Eğitim: Lisans kapsamındaki topluluk metni için koşullu mümkün; tüm çıkarılmış metin için nihai izin yok.
+- Yeniden dağıtım: CC BY-SA kapsamında atıf, lisans, değişiklik bildirimi ve uyarlamalarda paylaşım koşulları; üçüncü taraf istisnaları ayrıca kontrol edilmeli.
+- Karar: Karantina; alıntıların ve katkıcı geçmişinin incelenmesi bekleniyor.
+
+### 6. Bilgisayar bilimi — tr_wikipedia:38732541
+
+[Sabit revizyon](https://tr.wikipedia.org/w/index.php?oldid=38732541) · [Katkıcı geçmişi](https://tr.wikipedia.org/w/index.php?title=Bilgisayar_bilimi&action=history)
+
+- Kaynak: Türkçe Vikipedi madde metni. Revizyon ve sayfa altı lisans beyanı doğrulandı. Kaynakça, dışarıdan alınan metne otomatik izin vermez.
+- Eğitim: Lisans kapsamındaki topluluk metni için koşullu mümkün; alıntı ve ithal içerik kapsamı henüz tam doğrulanmadı.
+- Yeniden dağıtım: Atıf, lisans ve değişiklik bildirimi; uyarlama paylaşımında uygun lisans koşulları. Harici içerik ayrı değerlendirilir.
+- Karar: Karantina; alıntı taraması ve insan kararı bekleniyor.
+
+### 7. Baltic Sea — en_wikipedia:1390592353
+
+[Sabit revizyon](https://en.wikipedia.org/w/index.php?oldid=1390592353) · [Katkıcı geçmişi](https://en.wikipedia.org/w/index.php?title=Baltic_Sea&action=history)
+
+- Kaynak: İngilizce Wikipedia maddesi. Sabit revizyon ve sayfa altındaki CC BY-SA 4.0 beyanı doğrulandı. Önbellek HTML’sinde alıntı öğesi bulunuyor; ilgili öğenin başlangıcı çıkarılmış karantina metninde bulunamadı. Bu kontrol diğer tüm alıntıların dışarıda kaldığını kanıtlamaz.
+- Eğitim: Lisans kapsamındaki topluluk metni için koşullu mümkün. Çıkarılan tüm metin için üçüncü taraf hakları kesinleştirilmedi.
+- Yeniden dağıtım: Atıf, lisans, değişiklik bildirimi ve uyarlama paylaşımı koşulları geçerli; dış alıntılar ayrı incelenmeli.
+- Karar: Karantina; alıntı ve hak kapsamı doğrulanmalı.
+
+## Depolama hesabı
+
+Eski batch_005 ölçümü 2.496.527 bayt Phase 2.3 dizin boyutu ve 79.997.503.473 bayt kalan kalıcı bütçe kaydetti. Hesap 90.000.000.000 − 10.000.000.000 − 2.496.527 şeklindedir. Ondalık GB ile sonuç 79,997503473 GB’dir. 79,997 gösterimi üç ondalığa yuvarlamayla uyumludur. Bu değer diskin fiziksel boş alanı değildir.
+
+Güncel ölçümün zaman damgası, bayt değerleri, üst dizin dağılımı, disk boşluğu ve hash kontrolleri [storage_snapshot.json](storage_snapshot.json) içindedir. 18:35:30 UTC ölçümünde dizin 2.525.412 bayt, kalan kalıcı bütçe 79.997.474.588 bayt, disk boşluğu 131.632.533.504 bayttı. Ölçüm çıktı dosyasının yeniden yazılmasından önce alınır. Rapor ve yeni inceleme dosyaları dizin toplamını artırır. Yeniden çalıştırma mevcut anlık görüntüyü günceller.
+
+`acquire.py` içindeki `occupied(HERE)` Phase 2.3 altındaki dosyaların mantıksal boyutlarını toplar. Geçmiş batch kopyaları, ham önbellek, yan dosyalar, kod ve raporlar dahildir. Önceki fazlar, tokenizer ve diğer proje dosyaları dahil değildir. Dizin girdileri, ayrılan disk blokları ve dosya sistemi ek yükü ölçülmez. 10 GB rezerv bir hesap ve boş alan kontrolüdür, işletim sisteminde ayrılmış bir alan değildir. `shutil.disk_usage` tüm ilgili disk bölümünün boş alanını bildirir; başka uygulamalar ve dosyalar bunu değiştirebilir. Bu nedenle 90 GB projenin tamamına uygulanmış fiziksel kota değildir.
+
+Transfer günlüğündeki 1.047.234 bayt HTTP yanıt gövdeleri toplamıdır; ağ protokolü yükü veya diskteki tüm kopyaların toplamı değildir. batch_005 raporundaki 32.582 token işlenmiş fakat onaysızdır. Onaylı eğitim ve değerlendirme token sayıları sıfırdır.
+
+## Doğrulama sonuçları
+
+Yedi karantina metninin SHA256 değeri ve önbellekteki revizyondan yeniden çıkarılan metinler eşleşti. 14 önbellek SHA256 kaydı eşleşti. Mevcut `audit.py` 71 SHA256 kontrolünde sıfır hata bildirdi. Bunlar bütünlük kontrolleridir ve lisans onayı oluşturmaz. `sources.json` içindeki genel lisans etiketi tek başına belge onayı olarak kullanılmamalıdır. Hiçbir onay kaydı değiştirilmedi.
+
+## Sonraki parti önerisi
+
+Yeni indirme başlatmayın. Önce Diyet ve İlk Namaz için özgün nüsha eşleşmesini ve gerekiyorsa katkıcı haklarını doğrulayın; Yalnız Efe için kaynak uyarısı çözülmeden ilerlemeyin. Vikipedi belgelerinde revizyon, alıntı ve atıf kontrolü tamamlanmadan izin vermeyin. İnsan incelemesinden sonra küçük, kaynak bazlı bir sonraki parti planlayın. Öncelik, edisyonu doğrulanmış Türkçe özgün eserler ve belge bazında CC0 veya CC BY izni açık teknik metinler olsun. Her belgeyi lisans, yeniden dağıtım ve eğitim açısından ayrı kaydedin. Boyut sınırı ve kaynak manifestini indirmeden önce belirleyin. Bu öneri yeni bir kaynağın onayı değildir.
+
+## Yeniden üretim
+
+Phase 2.3 dizininden `python -B investigation_005/storage_audit.py` çalıştırın. Betik ağ kullanmaz; yalnızca kendi anlık görüntü dosyasını yazar. Kaynak incelemesini yukarıdaki sabit revizyonlar ve sayfa geçmişleri üzerinden yineleyin. Karantina veya eğitim onay kayıtları değiştirilmedi.

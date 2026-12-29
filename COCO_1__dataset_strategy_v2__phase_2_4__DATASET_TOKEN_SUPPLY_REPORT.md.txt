@@ -1,0 +1,10 @@
+# Token arzı
+
+Resmî HF Byte-Level BPE 32K, SHA256 `ec3da135a6d34e558d2bca42fac6e0390545dcb0f3b30c9811a3e74db4a72f73`, özel token eklenmeden kullanıldı. Eser bazında ayrı ve tam eşleşmeyen aday metinlerin toplamı 185,013 token. Bu sayı tekrar eden parçalar çıkarılmış bir eğitim korpusu değildir. Farklı sözlük token kimliği sayısı 10,761; bu değer token arzı ile aynı ölçü değildir.
+
+- Belge düzeyinde hak incelemesi tamamlanan: 0.
+- İnsan tarafından eğitime onaylanan: 0 token.
+- Bu partiye göre 150.000.000.000 eğitim tokenı işleme hedefinin karşılanma oranı: %0. Eğitim tekrarları ve önceki onaylı verinin miktarı burada varsayılmadı.
+- Phase 2.3 karantinası bu sayılara dahil edilmedi. Toplam proje arzı için önceki onaylı kümeler ayrıca sayılmalıdır.
+
+150B bir işleme bütçesidir. Benzersiz veri ihtiyacı tekrar sayısına ve karışım kararına bağlıdır. Bu sonuç hedefin uygulanabilirliğini kanıtlamaz.

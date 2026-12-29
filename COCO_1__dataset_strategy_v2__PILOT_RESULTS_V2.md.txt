@@ -1,0 +1,42 @@
+# CPU pilot results
+
+The initial download is archived in `pilot_run_001`. The measured report uses offline replay `pilot_run_002`. Both directories contain raw responses, extracted documents, measurements and SHA256 manifests. Token counts use the existing official HF Byte-Level BPE tokenizer without added special tokens. Its SHA256 is `ec3da135a6d34e558d2bca42fac6e0390545dcb0f3b30c9811a3e74db4a72f73`.
+
+## Observed composition
+
+| Primary domain | Tokens | Share |
+|---|---:|---:|
+| Turkish natural | 5,830 | 3.45% |
+| Turkish knowledge | 28,624 | 16.93% |
+| Programming | 27,468 | 16.25% |
+| Mathematics and logic | 23,768 | 14.06% |
+| Science and technology | 28,889 | 17.09% |
+| English, other and translation | 54,473 | 32.22% |
+| Total | 169,052 | 100% |
+
+Shares are rounded. Language totals are Turkish 44,773, English 100,511 and nonlinguistic/formal code 23,768. Science includes 10,319 Turkish and 18,570 English tokens. The language labels are source-assigned with a rudimentary Turkish/English stopword check, not a validated language detector. Lean files contain natural-language comments despite their formal-code label.
+
+Programming consists of English Python documentation and mathematics consists of Lean formal source. No Turkish programming or mathematics sample, natural conversation, parallel translation or additional natural language was measured. The English/general category has no translation examples. This sample cannot establish that the proposed distribution is obtainable.
+
+| Primary domain | Turkish | English | Formal/code |
+|---|---:|---:|---:|
+| Turkish natural | 5,830 | 0 | 0 |
+| Turkish knowledge | 28,624 | 0 | 0 |
+| Programming | 0 | 27,468 | 0 |
+| Mathematics and logic | 0 | 0 | 23,768 |
+| Science and technology | 10,319 | 18,570 | 0 |
+| English, other and translation | 0 | 54,473 | 0 |
+
+Turkish accounts for 26.48% of all sample tokens. Source selection was designed to exercise categories, so this proportion is not an estimate of the wider licensed data pool.
+
+## Filtering and throughput
+
+All 16 extracted documents passed structural checks. Exact, near-duplicate and invalid removals were each zero, so the observed reduction was 0 of 169,052 extracted tokens. Exact comparison uses normalized whitespace and NFC for matching. Near matching uses word five-gram Jaccard similarity. Small curated samples cannot predict web-scale deduplication yield. The quality score screens length and replacement characters only and does not establish factual accuracy.
+
+The source CSV records replay processing time and throughput. Processing took approximately 1.0 second summed across sources, excluding fetch/replay time. The complete replay took 1.013 seconds and the initial network run approximately 13.979 seconds. Per-source rates range from about 100k to 371k tokens/s. These short timings are noisy and include tokenization and filtering, not a production throughput benchmark. Raw token counts refer to extracted text before filtering, not HTML bytes.
+
+## Storage and rights
+
+The downloaded response bodies total 3,540,303 bytes. Replay run files total 4,130,978 bytes, including raw snapshots and reports. Extracted text is 566,579 UTF-8 bytes; JSONL is 587,214 bytes. Replay duplicates the archived raw data on disk but downloads nothing.
+
+License labels in the CSV describe source-level evidence. Page-specific exceptions, imported text and downstream obligations remain subject to review. No document is automatically approved for training. See the pilot plan for license sources.

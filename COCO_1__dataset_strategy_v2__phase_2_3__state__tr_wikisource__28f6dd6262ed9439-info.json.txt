@@ -1,0 +1,1 @@
+{"batchcomplete":true,"query":{"pages":[{"pageid":7650,"ns":0,"title":"İlk Namaz","revisions":[{"revid":151670,"parentid":140778,"timestamp":"2022-08-11T13:24:05Z","sha1":"8b3e3bba5f6732cd5eefa3f655e38b358d6c78b5"}]}]}}

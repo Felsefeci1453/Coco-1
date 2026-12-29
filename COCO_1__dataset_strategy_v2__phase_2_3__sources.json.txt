@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "tr_wikisource",
+      "host": "tr.wikisource.org",
+      "language": "tr",
+      "domain": "turkish_natural",
+      "license": "CC-BY-SA-4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+      "evidence_url": "https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use#Licensing_of_Content",
+      "rights_basis": "Wikimedia metin katkıları için CC BY-SA 4.0; özgün eser ve dış alıntı istisnaları ayrıca incelenir. Eğitim ve dağıtım için yalnızca lisans kapsamındaki haklar geçerlidir.",
+      "source_limit_bytes": 2000000,
+      "documents": [
+        {"title": "Diyet", "author": "Ömer Seyfettin"},
+        {"title": "İlk Namaz", "author": "Ömer Seyfettin"},
+        {"title": "Yalnız Efe", "author": "Ömer Seyfettin"}
+      ]
+    },
+    {
+      "id": "tr_wikipedia",
+      "host": "tr.wikipedia.org",
+      "language": "tr",
+      "license": "CC-BY-SA-4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+      "evidence_url": "https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use#Licensing_of_Content",
+      "rights_basis": "Topluluk metni için CC BY-SA 4.0; atıf, değişiklik bildirimi ve uygun paylaşım koşulları korunur. Dış kaynaklı alıntılar hariç tutulmalıdır.",
+      "source_limit_bytes": 2000000,
+      "documents": [
+        {"title": "Lineer cebir", "domain": "mathematics_logic"},
+        {"title": "Isı", "domain": "science_technology"},
+        {"title": "Bilgisayar bilimi", "domain": "programming"}
+      ]
+    },
+    {
+      "id": "en_wikipedia",
+      "host": "en.wikipedia.org",
+      "language": "en",
+      "license": "CC-BY-SA-4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode",
+      "evidence_url": "https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use#Licensing_of_Content",
+      "rights_basis": "Topluluk metni için CC BY-SA 4.0; kaynak sayfasının istisnaları ve atıf koşulları belge bazında incelenir.",
+      "source_limit_bytes": 2000000,
+      "documents": [
+        {"title": "Baltic Sea", "domain": "english_other_translation"}
+      ]
+    }
+  ]
+}

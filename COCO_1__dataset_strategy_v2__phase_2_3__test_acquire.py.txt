@@ -1,0 +1,84 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import acquire as a
+
+
+class PipelineTests(unittest.TestCase):
+    def test_download_requires_document_review(self):
+        source = {"id": "test", "documents": [{"title": "Örnek"}]}
+        with patch.object(a, "registry", return_value=[source]), patch.object(a, "fetch") as fetch:
+            self.assertEqual(a.collect()[0]["status"], "download_review_required")
+            fetch.assert_not_called()
+
+    def test_extraction_preserves_dialogue(self):
+        parser = a.Extractor()
+        parser.feed("<p>Bir söz.</p><dl><dd>— Merhaba!</dd></dl><sup>1</sup>")
+        self.assertIn("— Merhaba!", parser.text())
+        self.assertNotIn("1", parser.text())
+
+    def test_quality_and_language(self):
+        self.assertEqual(a.quality("kısa"), "short")
+        self.assertEqual(a.quality("a" * 101 + "\ufffd"), "corrupt")
+        self.assertEqual(a.detect_language("Bu bir örnek ve bunun için bir metin."), "tr")
+        self.assertEqual(a.detect_language("The text is on the table and it is for you."), "en")
+        self.assertEqual(a.detect_language("xyz"), "und")
+
+    def test_deduplication(self):
+        self.assertEqual(a.normalized("e\u0301  x"), a.normalized("é x"))
+        words = "bir iki üç dört beş altı yedi sekiz dokuz on"
+        self.assertTrue(a.near(a.shingles(words), a.shingles(words)))
+        self.assertFalse(a.near(a.shingles(words), a.shingles("başka kısa metin")))
+
+    def test_review_gate_and_split(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            state = root / "state"
+            folder = state / "test"
+            folder.mkdir(parents=True)
+            out = root / "out"
+            out.mkdir()
+            source = {"id": "test", "host": "example.org", "language": "tr",
+                      "domain": "natural", "license": "test", "license_url": "test",
+                      "evidence_url": "test", "documents": [{"title": "Örnek"}]}
+            key = a.digest("Örnek".encode())[:16]
+            html = "<p>" + "Bu bir örnek ve bu metin için bir deney yapıyoruz. " * 5 + "</p>"
+            for suffix, data in (
+                ("info", {"query": {"pages": [{"revisions": [{"revid": 1}]}]}}),
+                ("page", {"parse": {"revid": 1, "text": html}}),
+            ):
+                p = folder / (key + "-" + suffix + ".json")
+                p.write_text(json.dumps(data), encoding="utf-8")
+                p.with_suffix(".sha256").write_text(a.digest(p.read_bytes()), encoding="ascii")
+            fake = SimpleNamespace(encode=lambda *args, **kwargs: SimpleNamespace(ids=[1, 2]))
+            with patch.object(a, "STATE", state), patch.object(a, "registry", return_value=[source]), \
+                 patch.object(a, "baseline_index", side_effect=lambda: ({}, [])), \
+                 patch.object(a, "tokenizer", return_value=fake):
+                result = a.process(out, {})
+                self.assertEqual(len(result[2]), 1)
+                self.assertEqual(len(result[4]), 0)
+                sha = result[0][0]["text_sha256"]
+                review = {"text_sha256": sha, "reviewer": "test", "evidence": "test",
+                          "license_verified": True, "attribution_checked": True,
+                          "exceptions_checked": True, "decision": "approve",
+                          "training_allowed": True, "redistribution_allowed": True,
+                          "privacy_checked": True, "split": "train",
+                          "work_group": "work", "source_group": "source"}
+                result = a.process(out, {"test:1": review})
+                self.assertEqual(len(result[3]), 1)
+                self.assertEqual(len(result[4]), 1)
+                review["text_sha256"] = "different"
+                self.assertEqual(len(a.process(out, {"test:1": review})[4]), 0)
+
+    def test_tokenizer_integrity(self):
+        with patch.object(a, "TOKENIZER_SHA", "wrong"):
+            with self.assertRaises(ValueError):
+                a.tokenizer()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,232 @@
+"""Sınırlı kaynak edinimi ve karantina ölçümü. Eğitim onayı üretmez."""
+import argparse
+import csv
+import hashlib
+import json
+import re
+import shutil
+import sys
+import unicodedata
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+PROJECT = HERE.parents[1]
+TOKENIZER = PROJECT / 'tokenizer/phase6_2_realdata_benchmark/CANDIDATES/hf_byte_bpe/tokenizer.json'
+TOKENIZER_SHA = 'ec3da135a6d34e558d2bca42fac6e0390545dcb0f3b30c9811a3e74db4a72f73'
+SOURCES = [
+    dict(id='math1449', title='Matematik Eğitiminde İnsan–Yapay Zekâ Etkileşimi',
+         author='Ferit Gürbüz (ed.)', url='https://www.ozguryayinlari.com/site/tr/catalog/download/1449/6900/15482',
+         evidence='https://doi.org/10.58830/ozgur.pub1449', isbn='978-625-5019-28-8',
+         domain='turkish_knowledge'),
+    dict(id='turkish1295', title='Türkçe Öğretiminde Dijital Dönüşüm',
+         author='Şengül Kılıç Avan; İhsan Kalenderoğlu (ed.)',
+         url='https://www.ozguryayinlari.com/site/tr/catalog/download/1295/6174/14045',
+         evidence='https://doi.org/10.58830/ozgur.pub1295', isbn='978-625-8998-71-9',
+         domain='turkish_knowledge'),
+]
+LIMIT = 30_000_000
+RESERVE = 10_000_000_000
+PERSISTENT = 80_000_000_000
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def write_json(path, data):
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
+def size(path):
+    return sum(p.stat().st_size for p in path.rglob('*') if p.is_file()) if path.exists() else 0
+
+
+def storage():
+    old = size(HERE.parent / 'phase_2_3')
+    new = size(HERE)
+    return dict(phase_2_3_bytes=old, phase_2_4_bytes=new,
+                persistent_limit_bytes=PERSISTENT, persistent_remaining_bytes=PERSISTENT-old-new,
+                physical_free_bytes=shutil.disk_usage(HERE).free, physical_reserve_bytes=RESERVE)
+
+
+def check_space(extra):
+    s = storage()
+    if s['persistent_remaining_bytes'] < extra or s['physical_free_bytes'] - extra < RESERVE:
+        raise ValueError('Depolama bütçesi veya fiziksel rezerv yetersiz')
+
+
+def fetch(source):
+    folder = HERE / 'raw'
+    folder.mkdir(exist_ok=True)
+    dest = folder / (source['id'] + '.pdf')
+    meta = folder / (source['id'] + '.json')
+    part = folder / (source['id'] + '.part')
+    if dest.exists():
+        if not meta.exists() or read_json(meta)['sha256'] != sha(dest.read_bytes()):
+            raise ValueError('Önbellek özeti doğrulanamadı')
+        return read_json(meta)
+    state = folder / (source['id'] + '.resume.json')
+    prior = read_json(state) if state.exists() else {}
+    offset = part.stat().st_size if part.exists() else 0
+    if offset and (prior.get('url') != source['url'] or not prior.get('etag')):
+        raise ValueError('Devam için doğrulanmış kaynak ve ETag gerekli; kısmi dosya korundu')
+    headers = {'User-Agent': 'COCO1-Research/2.4', 'Accept-Encoding': 'identity'}
+    if offset:
+        headers.update({'Range': f'bytes={offset}-', 'If-Range': prior['etag']})
+    req = urllib.request.Request(source['url'], headers=headers)
+    check_space(LIMIT)
+    with urllib.request.urlopen(req, timeout=90) as response:
+        if response.geturl().split('/')[2] != 'www.ozguryayinlari.com':
+            raise ValueError('Beklenmeyen kaynak adresi')
+        if offset and (response.status != 206 or not response.headers.get('Content-Range', '').startswith(f'bytes {offset}-') or response.headers.get('ETag') != prior['etag']):
+            raise ValueError('Sunucu devam aralığını doğrulamadı; kısmi dosya korundu')
+        length = response.headers.get('Content-Length')
+        if length and offset + int(length) > LIMIT:
+            raise ValueError('Kaynak boyutu sınırı aşılıyor')
+        etag = response.headers.get('ETag')
+        write_json(state, dict(url=source['url'], etag=etag))
+        received = 0
+        with part.open('ab' if offset else 'wb') as out:
+            while True:
+                chunk = response.read(min(65536, LIMIT-offset-received+1))
+                if not chunk:
+                    break
+                received += len(chunk)
+                with (HERE / 'transfers.jsonl').open('a', encoding='utf-8') as log:
+                    log.write(json.dumps(dict(source=source['id'], bytes=len(chunk), time=now())) + '\n')
+                if offset + received > LIMIT:
+                    raise ValueError('İndirme sınırı aşıldı')
+                out.write(chunk)
+        if length and received != int(length):
+            raise ValueError('Eksik yanıt; kısmi dosya korundu')
+    data = part.read_bytes()
+    if not data.startswith(b'%PDF-'):
+        raise ValueError('Yanıt PDF değil; kısmi dosya korundu')
+    part.rename(dest)
+    result = dict(url=source['url'], sha256=sha(data), bytes=len(data), time=now(), etag=etag)
+    write_json(meta, result)
+    return result
+
+
+def normalized(text):
+    return ' '.join(unicodedata.normalize('NFC', text).split())
+
+
+def shingles(text):
+    words = normalized(text).split()
+    return {hashlib.sha256(' '.join(words[i:i+5]).encode()).digest()[:12]
+            for i in range(max(0, len(words)-4))}
+
+
+def prior_index():
+    files = [HERE.parent / 'phase_2_2/assessment_v1/documents.jsonl',
+             HERE.parent / 'phase_2_3/batches/batch_005/processed.jsonl']
+    release = PROJECT / 'tokenizer/phase6_1_3_targeted/release_v6'
+    files += [release / n for n in ('train.jsonl', 'source_heldout_strict.jsonl', 'tatoeba_in_domain.jsonl')]
+    exact = set()
+    # Sabit örneklenmiş 5-gramlar ile aday taraması. Eşleşme kesinlik sağlamaz.
+    grams = set()
+    for path in files:
+        if not path.exists():
+            continue
+        with path.open(encoding='utf-8') as f:
+            for line in f:
+                row = json.loads(line)
+                text = row.get('text', '')
+                if not isinstance(text, str) or not text.strip():
+                    continue
+                exact.add(sha(normalized(text).encode()))
+                words = normalized(text).split()
+                for i in range(max(0, len(words)-4)):
+                    h = hashlib.sha256(' '.join(words[i:i+5]).encode()).digest()[:8]
+                    if h[0] < 16:
+                        grams.add(h)
+    return exact, grams
+
+
+def sampled_grams(text):
+    words = normalized(text).split()
+    out = set()
+    for i in range(max(0, len(words)-4)):
+        h = hashlib.sha256(' '.join(words[i:i+5]).encode()).digest()[:8]
+        if h[0] < 16:
+            out.add(h)
+    return out
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--download', action='store_true', help='Sabit kaynak listesini indir ve karantinada işle')
+    args = parser.parse_args()
+    if not args.download:
+        parser.error('İndirme için --download gerekli')
+    if sha(TOKENIZER.read_bytes()) != TOKENIZER_SHA:
+        raise ValueError('Tokenizer SHA256 uyuşmuyor')
+    sys.path.insert(0, str(HERE / 'vendor'))
+    from pypdf import PdfReader
+    from tokenizers import Tokenizer
+    tokenizer = Tokenizer.from_file(str(TOKENIZER))
+    results = HERE / 'results_v1'
+    if results.exists():
+        raise ValueError('Sonuç dizini mevcut; geçmiş sonuçlar korunuyor')
+    downloads = [(s, fetch(s)) for s in SOURCES]
+    exact, prior_grams = prior_index()
+    check_space(100_000_000)
+    results.mkdir()
+    rows = []
+    for source, download in downloads:
+        pdf = PdfReader(HERE / 'raw' / (source['id'] + '.pdf'))
+        pages = [p.extract_text() or '' for p in pdf.pages]
+        text = '\n\f\n'.join(pages)
+        if not text.strip():
+            raise ValueError('Boş PDF metni')
+        if 'creativecommons.org/licenses/by/4.0' not in text.lower() and 'creative commons attribution 4.0' not in text.lower() and 'cc by 4.0' not in text.lower():
+            raise ValueError('PDF içinde CC BY 4.0 bildirimi bulunamadı: ' + source['id'])
+        digest = sha(text.encode())
+        norm_hash = sha(normalized(text).encode())
+        grams = sampled_grams(text)
+        overlap = len(grams & prior_grams) / len(grams) if grams else None
+        exact_match = norm_hash in exact
+        encoded = tokenizer.encode(text, add_special_tokens=False)
+        words = re.findall(r'\w+', text.lower())
+        tr_hits = sum(w in {'bir', 've', 'bu', 'için', 'ile', 'olarak', 'olan', 'da', 'de', 'daha'} for w in words)
+        bad = text.count('\ufffd')
+        row = dict(doc_id=source['id'], title=source['title'], text=text, language='tr',
+                   language_check='tr_function_words_heuristic', turkish_function_word_hits=tr_hits,
+                   primary_domain=source['domain'], source='Özgür Yayınları', source_url=source['url'],
+                   evidence=source['evidence'], isbn=source['isbn'], author=source['author'],
+                   license='CC BY 4.0', license_url='https://creativecommons.org/licenses/by/4.0/',
+                   attribution=source['author'] + ', ' + source['title'] + ', ' + source['evidence'],
+                   changes='PDF metni çıkarıldı; sayfa ayrımları korundu. Görseller dahil edilmedi.',
+                   download_bytes=download['bytes'], file_sha256=download['sha256'], text_sha256=digest,
+                   tokens=len(encoded.ids), pages=len(pages), replacement_characters=bad,
+                   quality_score=max(0, 100 - round(1000 * bad / max(1, len(text)))),
+                   quality_method='replacement_character_penalty_only', exact_prior_match=exact_match,
+                   sampled_prior_5gram_overlap=overlap, duplicate_status='exact' if exact_match else 'review_pending',
+                   license_status='work_notice_verified_third_party_review_pending',
+                   approval_status='quarantine', split='unassigned')
+        rows.append(row)
+        exact.add(norm_hash)
+        prior_grams.update(grams)
+    with (results / 'quarantine.jsonl').open('w', encoding='utf-8', newline='\n') as f:
+        for row in rows:
+            f.write(json.dumps(row, ensure_ascii=False) + '\n')
+    summary = dict(time=now(), documents=len(rows), tokens=sum(r['tokens'] for r in rows),
+                   approved_tokens=0, license_cleared_documents=0, work_license_notices=len(rows),
+                   downloaded_file_bytes=sum(d['bytes'] for _, d in downloads), storage=storage())
+    write_json(results / 'summary.json', summary)
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+
+
+if __name__ == '__main__':
+    main()

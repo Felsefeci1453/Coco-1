@@ -1,0 +1,1 @@
+{"batchcomplete":true,"query":{"pages":[{"pageid":16761,"ns":0,"title":"Isı","revisions":[{"revid":34273226,"parentid":34166284,"timestamp":"2024-11-23T23:30:15Z","sha1":"00c184713d6564d10f24ddc5457dfe67c48365c2"}]}]}}

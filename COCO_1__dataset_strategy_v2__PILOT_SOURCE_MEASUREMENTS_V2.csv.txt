@@ -1,0 +1,6 @@
+source,license,license_evidence,raw_bytes,raw_docs,clean_docs,exact_removed,near_removed,invalid_removed,raw_tokens,clean_tokens,elapsed_seconds,fetch_or_replay_seconds,processing_seconds,processing_tokens_per_second,status,errors
+tr_wikisource,CC-BY-SA-4.0,https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use,44695,3,3,0,0,0,5830,5830,0.026,0.001,0.025,230002.1,complete,
+tr_wikipedia,CC-BY-SA-4.0,https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use,1746756,4,4,0,0,0,38943,38943,0.39,0.002,0.388,100426.5,complete,
+en_wikipedia,CC-BY-SA-4.0,https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use,1617449,3,3,0,0,0,73043,73043,0.436,0.001,0.435,168068.8,complete,
+python_docs,PSF-2.0,https://docs.python.org/3/copyright.html,84590,3,3,0,0,0,27468,27468,0.09,0.001,0.088,310743.7,complete,
+mathlib,Apache-2.0,https://github.com/leanprover-community/mathlib4/blob/v4.19.0/LICENSE,46813,3,3,0,0,0,23768,23768,0.065,0.001,0.064,370681.7,complete,

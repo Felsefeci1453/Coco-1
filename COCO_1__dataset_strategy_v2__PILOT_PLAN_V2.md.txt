@@ -1,0 +1,28 @@
+# Bounded CPU pilot
+
+## Scope
+
+Five source groups were sampled through 16 document requests. The groups cover Turkish Wikisource, Turkish Wikipedia, English Wikipedia, Python documentation and mathlib formal mathematics. The sample is deliberately small and is not a production corpus. No training, GPU, model or tokenizer changes were performed.
+
+The runner limits each response body to 2 MiB, each source to 100 MB and the aggregate to 500 MB. The initial run retrieved 3,540,303 body bytes. The second run replayed the saved responses without downloading. HTTP overhead is not included in body-byte totals.
+
+## Rights and attribution
+
+The source register in the runner records license evidence. Wikimedia pages generally carry CC BY-SA terms, subject to exceptions and attribution requirements. Preserve revision links, author/history links and applicable notices. The Python documentation uses PSF terms with additional notices for some material. The mathlib v4.19.0 repository declares Apache 2.0; retain file notices and inspect exceptions. These are source-level checks, not blanket clearance for every embedded item or downstream training. Review each sampled work and any imported material before production use. Share-alike obligations and jurisdiction-specific training questions need review.
+
+Evidence
+
+- [Wikimedia terms](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use)
+- [Python copyright and license](https://docs.python.org/3/copyright.html)
+- [mathlib v4.19.0 license](https://github.com/leanprover-community/mathlib4/blob/v4.19.0/LICENSE)
+
+## Reproduction
+
+From the workspace root, use the existing environment with the tokenizers package. Replay the archived responses into a new directory.
+
+```powershell
+& .\COCO_1\.venv\Scripts\python.exe -B .\COCO_1\dataset_strategy_v2\PILOT_RUNNER.py --run --replay pilot_run_001 --output pilot_run_003
+& .\COCO_1\.venv\Scripts\python.exe -B .\COCO_1\dataset_strategy_v2\VALIDATE_STRATEGY_V2.py
+```
+
+The output directory must not already exist. Running without the replay option performs network requests and requires a fresh rights review. The runner verifies the existing tokenizer hash before processing. Saved response hashes are recorded in each run manifest.

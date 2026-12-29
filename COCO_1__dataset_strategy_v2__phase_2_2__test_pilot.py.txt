@@ -1,0 +1,37 @@
+"""Offline tests for the pilot's deterministic filters and duplicate matching."""
+import unittest
+from PILOT_RUNNER_2_2 import norm, sha, grams, near, quality, language, fixtures
+
+class PilotTests(unittest.TestCase):
+    def test_nfc_and_whitespace(self):
+        self.assertEqual(norm('I\u0307stanbul  burada\n'), norm('İstanbul burada'))
+
+    def test_cross_source_exact(self):
+        records = [('source_a', 'Bir metin örneği.'), ('source_b', ' Bir metin örneği.\n')]
+        seen = {}
+        decisions = []
+        for source, text in records:
+            h = sha(norm(text).encode())
+            decisions.append(h in seen)
+            seen.setdefault(h, source)
+        self.assertEqual(decisions, [False, True])
+        self.assertEqual(next(iter(seen.values())), 'source_a')
+
+    def test_near_and_unrelated(self):
+        a = ' '.join('word'+str(i) for i in range(100))
+        self.assertTrue(near(grams(a), grams(a+' extra words here')))
+        self.assertFalse(near(grams(a), grams('unrelated text with different words entirely')))
+
+    def test_quality(self):
+        self.assertEqual(quality('Bu metinde bozuk bir karakter bulunduğunu gösteren örnek.\ufffd'), 'corrupt')
+        self.assertEqual(quality('İletişim için örnek@example.com adresine yazın.'), 'possible_pii_or_url')
+        self.assertEqual(quality(''), 'short')
+
+    def test_language(self):
+        self.assertEqual(language('Bu bir örnektir ve bunun için bir açıklama vardır.'), 'tr')
+        self.assertEqual(language('The result is the same as the one for the first case.'), 'en')
+
+    def test_fixtures(self):
+        self.assertTrue(all(fixtures().values()))
+
+if __name__ == '__main__': unittest.main()

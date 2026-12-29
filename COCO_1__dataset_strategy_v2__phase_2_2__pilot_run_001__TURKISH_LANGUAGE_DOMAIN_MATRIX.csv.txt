@@ -1,0 +1,6 @@
+﻿language,primary_domain,tokens
+tr,education,1190
+tr,science_technology,3353
+tr,translation,285
+tr,turkish_literature,9628
+und,translation,7775

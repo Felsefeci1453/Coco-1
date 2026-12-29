@@ -1,0 +1,1 @@
+{"batchcomplete":true,"query":{"pages":[{"pageid":1613,"ns":0,"title":"Bilgisayar bilimi","revisions":[{"revid":38732541,"parentid":38060331,"timestamp":"2026-11-30T05:19:31Z","sha1":"447f403c2af300fd5ac11c2c757cde2113da0d42"}]}]}}

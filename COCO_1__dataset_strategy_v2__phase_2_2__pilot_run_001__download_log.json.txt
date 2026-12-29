@@ -1,0 +1,93 @@
+[
+  {
+    "source": "tr_wikisource",
+    "url": "https://tr.wikisource.org/w/api.php?action=parse&page=Ka%C5%9Fa%C4%9F%C4%B1&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_wikisource-3a67a359b4ae.json",
+    "bytes": 9459,
+    "sha256": "41cccc8ae8a86ce6d55cc59d4ba0a6d62aa68aaddcf3419bc899463b8ce388c3"
+  },
+  {
+    "source": "tr_wikisource",
+    "url": "https://tr.wikisource.org/w/api.php?action=parse&page=Pembe+%C4%B0ncili+Kaftan&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_wikisource-7497e1c8198d.json",
+    "bytes": 38832,
+    "sha256": "1ca341d4775c42197f156100d0bb97e9bd73c48f691231a6b67618629739c5ce"
+  },
+  {
+    "source": "tr_wikisource",
+    "url": "https://tr.wikisource.org/w/api.php?action=parse&page=Diyet+%28hik%C3%A2ye%29&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_wikisource-28f23c6cb81c.json",
+    "bytes": 403,
+    "sha256": "b83253f6fe5dd8dc4607316b1ff3f9ea8b59abe02a3247a467dabc5a82f7253f"
+  },
+  {
+    "source": "tr_wikisource",
+    "url": "https://tr.wikisource.org/w/api.php?action=parse&page=Forsa&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_wikisource-cb1e629c6806.json",
+    "bytes": 13239,
+    "sha256": "904f0c95867f520951bc00e0f2a57a8e821114fec7f2f39d1f08faabddfa101d"
+  },
+  {
+    "source": "tr_wikisource",
+    "url": "https://tr.wikisource.org/w/api.php?action=parse&page=Bomba+%28hik%C3%A2ye%29&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_wikisource-3e43ead29f7e.json",
+    "bytes": 403,
+    "sha256": "9e9e5150f48c6a8d9acb3b2aaa8d0f274adab9e9ce47258de378d5ef00b7b3d1"
+  },
+  {
+    "source": "tr_wikibooks",
+    "url": "https://tr.wikibooks.org/w/api.php?action=parse&page=Python%2F3.x%2FGiri%C5%9F&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_wikibooks-9eeb272037ec.json",
+    "bytes": 3274,
+    "sha256": "9dbb8e788f97a5a5d56eb65340d2c2289ba1e0dffae32655920ffa3708adf750"
+  },
+  {
+    "source": "tr_wikibooks",
+    "url": "https://tr.wikibooks.org/w/api.php?action=parse&page=Python%2F3.x%2FKomut+sat%C4%B1r%C4%B1&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_wikibooks-01569277b382.json",
+    "bytes": 11212,
+    "sha256": "101d2ba3731a5a40f01203f54bfe08530ab5e301268bac508d10da022e166567"
+  },
+  {
+    "source": "tr_wikibooks",
+    "url": "https://tr.wikibooks.org/w/api.php?action=parse&page=Topoloji%2FGiri%C5%9F+%28Temeller%29&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_wikibooks-46261ac093fc.json",
+    "bytes": 2925,
+    "sha256": "6babe80f06b0c802d2c5727a77143cafee04546256ece87d187e7b764bed5638"
+  },
+  {
+    "source": "tr_wikibooks",
+    "url": "https://tr.wikibooks.org/w/api.php?action=parse&page=Matematik&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_wikibooks-def695f604f3.json",
+    "bytes": 402,
+    "sha256": "a83b0d07e51023af3f68815920f06a11f52134a78f8edb1b9df0e3e23b47dbc0"
+  },
+  {
+    "source": "tr_science",
+    "url": "https://tr.wikipedia.org/w/api.php?action=parse&page=Termodinamik&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_science-b2bd1ce5afec.json",
+    "bytes": 158342,
+    "sha256": "43ce9d562ed98dcaa079fb1a61951a2d2e7bf25d35e6fda127c7f052de0e72ee"
+  },
+  {
+    "source": "tatoeba",
+    "url": "https://downloads.tatoeba.org/exports/per_language/tur/tur_sentences_detailed.tsv.bz2",
+    "file": "raw/tur_sentences_detailed.tsv.bz2",
+    "bytes": 13485617,
+    "sha256": "66d0a24c75af14bf47acc9c8870f29a43234dc684c69883a727918fff9dd744e"
+  },
+  {
+    "source": "tatoeba",
+    "url": "https://downloads.tatoeba.org/exports/per_language/eng/eng_sentences_detailed.tsv.bz2",
+    "file": "raw/eng_sentences_detailed.tsv.bz2",
+    "bytes": 35065217,
+    "sha256": "5f86db739866d0b2950a3fe91bf8d1070843f5c1f9eaf8378eeb84c8877782f4"
+  },
+  {
+    "source": "tatoeba",
+    "url": "https://downloads.tatoeba.org/exports/per_language/tur/tur-eng_links.tsv.bz2",
+    "file": "raw/tur-eng_links.tsv.bz2",
+    "bytes": 4226157,
+    "sha256": "6ffded3ecfae6ea85d9250eebe23f3638b73e000040d5de3a9f008fa28c275b5"
+  }
+]

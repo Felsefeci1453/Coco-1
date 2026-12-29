@@ -1,0 +1,48 @@
+"""Offline checks for the proposed budget and archived CPU pilot."""
+import csv
+import hashlib
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+
+
+def load_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def main():
+    proposal = load_json(ROOT / "DATA_MIXTURE_PROPOSAL_V2.json")
+    categories = proposal["categories"]
+    assert len({c["id"] for c in categories}) == len(categories)
+    assert sum(c["percent"] for c in categories) == 100
+    budget = proposal["planned_consumed_tokens"]
+    assert budget == 150_000_000_000
+    assert sum(c["tokens"] for c in categories) == budget
+    assert all(c["tokens"] * 100 == budget * c["percent"] for c in categories)
+
+    for name in ("pilot_run_001", "pilot_run_002"):
+        folder = ROOT / name
+        manifest = load_json(folder / "sha256.json")
+        for relative, expected in manifest.items():
+            actual = hashlib.sha256((folder / relative).read_bytes()).hexdigest()
+            assert actual == expected, (name, relative)
+        print(f"{name}: {len(manifest)} hashes verified")
+
+    folder = ROOT / "pilot_run_002"
+    summary = load_json(folder / "summary.json")
+    for dimension in ("language_tokens", "domain_tokens"):
+        assert sum(summary[dimension].values()) == summary["tokens"]
+    with (ROOT / "PILOT_SOURCE_MEASUREMENTS_V2.csv").open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert sum(int(r["clean_tokens"]) for r in rows) == summary["tokens"]
+    assert sum(int(r["clean_docs"]) for r in rows) == summary["documents"]
+    assert sum(int(r["raw_bytes"]) for r in rows) == summary["response_body_bytes"]
+    assert (ROOT / "PILOT_SOURCE_MEASUREMENTS_V2.csv").read_bytes().replace(b"\r\n", b"\n") == (
+        folder / "measurements.csv"
+    ).read_bytes().replace(b"\r\n", b"\n")
+    print("Budget, pilot totals, CSV and hashes: OK")
+
+
+if __name__ == "__main__":
+    main()

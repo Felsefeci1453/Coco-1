@@ -1,0 +1,49 @@
+"""Yerel bütünlük ve depolama denetimi. Ağ kullanmaz."""
+import hashlib
+import json
+import shutil
+from pathlib import Path
+
+import acquire as a
+
+
+def file_hash(path):
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def main():
+    checked = 0
+    failures = []
+
+    def verify(path, expected):
+        nonlocal checked
+        checked += 1
+        if not path.is_file() or file_hash(path) != expected.lower():
+            failures.append(str(path))
+
+    verify(a.TOKENIZER, a.TOKENIZER_SHA)
+    for name, sha in a.read_json(a.RELEASE / "sha256.json").items():
+        verify(a.RELEASE / name, sha)
+    for batch in sorted((a.HERE / "batches").glob("batch_*")):
+        for name, sha in a.read_json(batch / "sha256.json").items():
+            verify(batch / name, sha)
+    for sidecar in a.STATE.rglob("*.sha256"):
+        verify(sidecar.with_suffix(".json"), sidecar.read_text(encoding="ascii").strip())
+    used = a.occupied(a.HERE)
+    print(json.dumps({"sha256_checked": checked, "sha256_failures": failures,
+                      "downloaded_response_bytes": a.transfer_bytes(),
+                      "phase_directory_bytes": used,
+                      "remaining_persistent_budget_bytes": a.TOTAL_LIMIT - a.RESERVE - used,
+                      "reserved_bytes": a.RESERVE,
+                      "disk_free_bytes": shutil.disk_usage(a.HERE).free},
+                     ensure_ascii=False, indent=2))
+    if failures:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

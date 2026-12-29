@@ -1,0 +1,18 @@
+{
+  "tokenizer_sha256": "ec3da135a6d34e558d2bca42fac6e0390545dcb0f3b30c9811a3e74db4a72f73",
+  "local_oasst_sha256": "286a6e9a5a413b3272ae9c0b5a20d327983dea1c24342ae28cb244a6da65185c",
+  "raw_download_bytes": 828061,
+  "documents": 490,
+  "tokens": 41262,
+  "language_tokens": {
+    "tr": 41262
+  },
+  "approved_tokens": 0,
+  "fixture_checks": {
+    "exact_normalization": true,
+    "near_mutation": true,
+    "unrelated_not_near": true,
+    "cross_source_exact": true
+  },
+  "elapsed_seconds": 62.749
+}

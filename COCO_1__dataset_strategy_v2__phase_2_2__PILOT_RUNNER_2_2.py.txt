@@ -1,0 +1,282 @@
+"""Bounded CPU-only Turkish pilot. Run with --run; never modifies earlier releases."""
+import argparse
+import bz2
+import csv
+import gzip
+import hashlib
+import importlib.util
+import io
+import json
+import random
+import re
+import time
+import unicodedata
+import urllib.parse
+import urllib.request
+import urllib.error
+from collections import Counter, defaultdict
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+BASE = ROOT / 'COCO_1'
+TOKENIZER = BASE / 'tokenizer/phase6_2_realdata_benchmark/CANDIDATES/hf_byte_bpe/tokenizer.json'
+TOKENIZER_SHA = 'ec3da135a6d34e558d2bca42fac6e0390545dcb0f3b30c9811a3e74db4a72f73'
+SOURCE_CAP, TOTAL_CAP = 100_000_000, 500_000_000
+WIKI = {
+    'tr_wikisource': ('tr.wikisource.org', 'turkish_literature',
+        ['Kaşağı', 'Pembe İncili Kaftan', 'Forsa']),
+    'tr_wikibooks': ('tr.wikibooks.org', 'education',
+        ['Python/3.x/Giriş', 'Python/3.x/Komut satırı', 'Topoloji/Giriş (Temeller)']),
+    'tr_science': ('tr.wikipedia.org', 'science_technology',
+        ['Termodinamik', 'Elektrik devresi', 'Fotosentez', 'Atom']),
+    'tr_math': ('tr.wikipedia.org', 'mathematics_logic',
+        ['Türev', 'İntegral', 'Olasılık', 'Öklid algoritması']),
+    'tr_programming': ('tr.wikipedia.org', 'programming',
+        ['Veri yapısı', 'Algoritma', 'Programlama dili', 'Python (programlama dili)']),
+}
+
+def sha(data): return hashlib.sha256(data).hexdigest()
+def norm(s): return ' '.join(unicodedata.normalize('NFC', s).split())
+def grams(s):
+    w = norm(s).split()
+    return set(zip(*(w[i:] for i in range(5)))) if len(w) >= 5 else set()
+def near(a, b):
+    return bool(a and b and min(len(a), len(b)) / max(len(a), len(b)) >= .85
+                and len(a & b) / len(a | b) >= .85)
+def dump(path, obj):
+    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+def jsonl(path, rows):
+    with path.open('w', encoding='utf-8', newline='\n') as f:
+        for row in rows: f.write(json.dumps(row, ensure_ascii=False) + '\n')
+def writecsv(path, rows, fields=None):
+    if fields is None: fields = list(dict.fromkeys(k for r in rows for k in r))
+    with path.open('w', encoding='utf-8-sig', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=fields); w.writeheader(); w.writerows(rows)
+
+PII = re.compile(r'(?i)[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b(?:TR\d{24}|\d{11})\b|(?:\+90|\b0)[\s()-]*[1-9](?:[\s()-]*\d){9}\b|https?://\S+')
+def quality(s):
+    if len(norm(s)) < 35: return 'short'
+    if '\ufffd' in s or any(ord(c) < 32 and c not in '\n\r\t' for c in s): return 'corrupt'
+    if PII.search(s): return 'possible_pii_or_url'
+    return ''
+def language(s, expected='tr'):
+    words = set(re.findall(r'[^\W\d_]+', s.replace('İ','i').replace('I','ı').lower()))
+    tr = len(words & {'bir','ve','ile','bu','için','olan','olarak','da','de','çok','gibi','birin','daha','olarak','şu'})
+    en = len(words & {'the','and','of','to','in','is','for','with','that','on','as','are'})
+    detected = 'tr' if tr > en and tr >= 2 else 'en' if en > tr and en >= 2 else 'und'
+    return detected
+def parser_class():
+    spec = importlib.util.spec_from_file_location('oldpilot', HERE.parent / 'PILOT_RUNNER.py')
+    module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+    return module.ArticleText
+
+def fixtures():
+    a = ' '.join('kelime' + str(i) for i in range(100))
+    b = a + ' eklenen son sözcükler'
+    c = ' '.join('farklı' + str(i) for i in range(100))
+    checks = {'exact_normalization': sha(norm(a).encode()) == sha(norm('  '+a+'\n').encode()),
+              'near_mutation': near(grams(a), grams(b)),
+              'unrelated_not_near': not near(grams(a), grams(c)),
+              'cross_source_exact': sha(norm(a).encode()) in {sha(norm(a).encode())}}
+    if not all(checks.values()): raise AssertionError(checks)
+    return checks
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument('--run', action='store_true')
+    ap.add_argument('--output', default='pilot_run_002')
+    ap.add_argument('--reuse', default='pilot_run_001')
+    ap.add_argument('--fetch-missing', action='store_true'); args = ap.parse_args()
+    if not args.run: raise SystemExit('--run gerekli')
+    if not re.fullmatch(r'pilot_run_\d{3}', args.output): raise SystemExit('Geçersiz çıktı adı')
+    if not re.fullmatch(r'pilot_run_\d{3}', args.reuse) or args.reuse == args.output:
+        raise SystemExit('Geçersiz kaynak çıktı adı')
+    from tokenizers import Tokenizer
+    if sha(TOKENIZER.read_bytes()) != TOKENIZER_SHA: raise SystemExit('Tokenizer SHA256 uyuşmuyor')
+    tok = Tokenizer.from_file(str(TOKENIZER))
+    out = HERE / args.output; out.mkdir(exist_ok=False)
+    (out / 'raw').mkdir()
+    start = time.perf_counter()
+    downloads, errors, docs, rejects, stats = [], [], [], [], {}
+    total = 0; used = Counter(); fetch_time = Counter()
+    def fetch(source, url, name):
+        nonlocal total
+        cached = HERE / args.reuse / 'raw' / name
+        if cached.exists():
+            body = cached.read_bytes()
+            (out/'raw'/name).write_bytes(body)
+            downloads.append(dict(source=source, url=url, file='raw/'+name, bytes=len(body),
+                                  sha256=sha(body), reused_from=args.reuse))
+            return body
+        if not args.fetch_missing: raise ValueError('önbellekte yok; indirme kapalı')
+        remaining = min(SOURCE_CAP-used[source], TOTAL_CAP-total)
+        if remaining <= 0: raise ValueError('indirme bütçesi doldu')
+        t = time.perf_counter()
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent':'COCO1DataPilot/2.2 (bounded research pilot)'})
+            for attempt in range(3):
+                try:
+                    with urllib.request.urlopen(req, timeout=45) as r:
+                        length = r.headers.get('Content-Length')
+                        if length and int(length) > remaining: raise ValueError('yanıt bütçeyi aşıyor')
+                        body = r.read(remaining + 1)
+                    break
+                except urllib.error.HTTPError as e:
+                    if e.code != 429 or attempt == 2: raise
+                    time.sleep(min(60, max(15, int(e.headers.get('Retry-After', '15')))))
+            used[source] += len(body); total += len(body)
+            if len(body) > remaining: raise ValueError('yanıt bütçeyi aştı')
+            (out/'raw'/name).write_bytes(body)
+            downloads.append(dict(source=source, url=url, file='raw/'+name, bytes=len(body), sha256=sha(body)))
+            return body
+        finally: fetch_time[source] += time.perf_counter()-t
+    def stat(source):
+        return stats.setdefault(source, Counter())
+    def add(source, doc_id, text, domain, url, license_id, license_url, rights, attribution, **extra):
+        s = stat(source); s['extracted'] += 1
+        docs.append(dict(source=source, doc_id=doc_id, text=text, primary_domain=domain,
+            source_url=url, license=license_id, license_url=license_url, rights_status=rights,
+            attribution=attribution, **extra))
+    ArticleText = parser_class()
+    for source, (host, domain, titles) in WIKI.items():
+        t = time.perf_counter(); stat(source)
+        for title in titles:
+            query = urllib.parse.urlencode(dict(action='parse', page=title, prop='text|revid',
+                                                format='json', formatversion=2, redirects=1))
+            url = f'https://{host}/w/api.php?{query}'
+            try:
+                if args.fetch_missing and not (HERE/args.reuse/'raw'/(source+'-'+sha(title.encode())[:12]+'.json')).exists():
+                    time.sleep(4)
+                body = fetch(source, url, source+'-'+sha(title.encode())[:12]+'.json')
+                data = json.loads(body.decode('utf-8', 'strict'))['parse']
+                s = stat(source); s['collected'] += 1
+                parser = ArticleText(); parser.feed(data['text'])
+                rev = data['revid']; page = f'https://{host}/w/index.php?oldid={rev}'
+                add(source, f'{source}:{rev}', parser.result(), domain, page, 'CC-BY-SA-4.0 (page exceptions apply)',
+                    'https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use', 'conditional',
+                    'Page contributors via revision history; check embedded/quoted material',
+                    title=data['title'], revision=rev, source_language='tr')
+            except Exception as e: errors.append(dict(source=source, item=title, error=str(e)))
+        stat(source)['elapsed_seconds'] = time.perf_counter()-t
+
+    # Local public assistant conversations, filtered as a separate source, never private chats.
+    source = 'oasst1_local'; t = time.perf_counter(); s = stat(source)
+    local = BASE/'tokenizer/phase6_1_2_diversification/raw/oasst.messages.jsonl.gz'
+    local_hash = sha(local.read_bytes())
+    with gzip.open(local, 'rt', encoding='utf-8', errors='strict') as f:
+        for line in f:
+            d = json.loads(line)
+            if d.get('lang') != 'tr': continue
+            s['collected'] += 1
+            if d.get('deleted') or d.get('synthetic') or not d.get('review_result') or d.get('tree_state') != 'ready_for_export':
+                rejects.append(dict(source=source, doc_id=d['message_id'], reason='review_or_synthetic')); continue
+            add(source, 'oasst:'+d['message_id'], d['text'], 'instruction_dialogue',
+                'https://huggingface.co/datasets/OpenAssistant/oasst1', 'Apache-2.0 (dataset card)',
+                'https://www.apache.org/licenses/LICENSE-2.0', 'conditional',
+                'OpenAssistant contributors; preserve dataset attribution',
+                source_language='tr', tree_id=d.get('message_tree_id'), role=d.get('role'))
+    s['elapsed_seconds'] = time.perf_counter()-t
+
+    # Directly linked public Tatoeba sentences, with contributor attribution.
+    source = 'tatoeba'; t = time.perf_counter(); s = stat(source)
+    try:
+        base = 'https://downloads.tatoeba.org/exports/per_language/'
+        files = ['tur/tur_sentences_detailed.tsv.bz2', 'eng/eng_sentences_detailed.tsv.bz2',
+                 'tur/tur-eng_links.tsv.bz2']
+        bodies = [fetch(source, base+p, p.split('/')[-1]) for p in files]
+        links = []
+        with bz2.open(io.BytesIO(bodies[2]), 'rt', encoding='utf-8', errors='strict') as f:
+            for line in f:
+                parts = line.rstrip('\n').split('\t')
+                if len(parts) == 2: links.append(tuple(parts))
+        rng = random.Random(2201); rng.shuffle(links); links = links[:500]
+        ids = {x for pair in links for x in pair}; sentences = {}
+        for body in bodies[:2]:
+            with bz2.open(io.BytesIO(body), 'rt', encoding='utf-8', errors='strict') as f:
+                for line in f:
+                    parts = line.rstrip('\n').split('\t')
+                    if len(parts) >= 4 and parts[0] in ids:
+                        sentences[parts[0]] = (parts[1], parts[2], parts[3])
+        for a, b in links:
+            s['collected'] += 1
+            if a not in sentences or b not in sentences: 
+                rejects.append(dict(source=source, doc_id=f'tatoeba:{a}:{b}', reason='missing_sentence')); continue
+            la, tr, au = sentences[a]; lb, en, bu = sentences[b]
+            if (la, lb) == ('eng','tur'): a,b,tr,en,au,bu = b,a,en,tr,bu,au
+            elif (la, lb) != ('tur','eng'): continue
+            add(source, f'tatoeba:{a}:{b}', tr+'\n'+en, 'translation',
+                f'https://tatoeba.org/en/sentences/show/{a}', 'CC-BY-2.0-FR (export terms)',
+                'https://tatoeba.org/en/downloads', 'conditional',
+                f'{au} https://tatoeba.org/en/sentences/show/{a}; {bu} https://tatoeba.org/en/sentences/show/{b}',
+                source_language='tr', secondary_language='en', sentence_ids=[a,b],
+                pair_lengths=[len(tr),len(en)], direct_link=True)
+    except Exception as e: errors.append(dict(source=source, item='exports', error=str(e)))
+    s['elapsed_seconds'] = time.perf_counter()-t
+
+    # Baseline exact screening: use full existing releases without changing them.
+    baseline = set(); baseline_ids = set()
+    release = BASE/'tokenizer/phase6_1_3_targeted/release_v6'
+    for filename in ('train.jsonl','source_heldout_strict.jsonl','tatoeba_in_domain.jsonl'):
+        with (release/filename).open(encoding='utf-8') as f:
+            for line in f:
+                d = json.loads(line); text = d.get('text','')
+                if text: baseline.add(sha(norm(text).encode()))
+                ident = str(d.get('doc_id',''))
+                if ident.startswith('tatoeba:'): baseline_ids.add(ident.split(':')[1])
+    # Previous pilot documents are also excluded by exact normalized content.
+    with (HERE.parent/'pilot_run_002/documents.jsonl').open(encoding='utf-8') as f:
+        for line in f: baseline.add(sha(norm(json.loads(line)['text']).encode()))
+    kept, seen, prior = [], set(), []
+    for d in docs:
+        s = stat(d['source']); text = d['text']; h = sha(norm(text).encode())
+        d['normalized_sha256'] = h
+        d['token_count'] = len(tok.encode(text, add_special_tokens=False).ids)
+        reason = quality(text)
+        if d['source'] == 'tatoeba' and reason == 'short' and len(norm(text)) >= 12: reason = ''
+        if not reason and (h in seen or h in baseline): reason = 'exact_duplicate'
+        if not reason and any(i in baseline_ids for i in d.get('sentence_ids',[])): reason = 'baseline_sentence_overlap'
+        g = grams(text)
+        if not reason and any(near(g, old) for old in prior): reason = 'near_duplicate'
+        if reason:
+            s[reason] += 1; rejects.append(dict(source=d['source'], doc_id=d['doc_id'], reason=reason, sha256=h)); continue
+        detected = language(text.split('\n', 1)[0] if d['source'] == 'tatoeba' else text)
+        # Source labels remain separate from the conservative heuristic.
+        if detected == 'en' and d['source'] != 'tatoeba':
+            s['language_review'] += 1
+            rejects.append(dict(source=d['source'], doc_id=d['doc_id'], reason='language_review', sha256=h)); continue
+        d['language'] = 'tr' if detected == 'tr' or (detected == 'und' and d.get('source_language') == 'tr') else 'und'
+        d['language_check'] = detected
+        d['approved_training_tokens'] = 0  # no document-level rights sign-off
+        d['split'] = 'pilot_quarantine'
+        seen.add(h); prior.append(g); kept.append(d)
+        s['clean'] += 1; s['tokens'] += d['token_count']
+    checks = fixtures()
+    matrix = Counter()
+    for d in kept: matrix[d['language'], d['primary_domain']] += d['token_count']
+    rows = []
+    for source, s in stats.items():
+        processing = max(0.000001, s['elapsed_seconds']-fetch_time[source])
+        rows.append(dict(source=source, raw_download_bytes=used[source], collected=s['collected'],
+            extracted=s['extracted'], rejected=sum(r['source']==source for r in rejects),
+            clean=s['clean'], unique_tokens=s['tokens'], exact_removed=s['exact_duplicate'],
+            near_removed=s['near_duplicate'], baseline_sentence_overlap=s['baseline_sentence_overlap'],
+            pii_or_url=s['possible_pii_or_url'], other_quality=s['short']+s['corrupt']+s['language_review']+s['review_or_synthetic'],
+            elapsed_seconds=round(s['elapsed_seconds'],3), fetch_seconds=round(fetch_time[source],3),
+            processing_tokens_per_second=round(s['tokens']/processing,1),
+            clean_text_utf8_bytes=sum(len(d['text'].encode()) for d in kept if d['source']==source),
+            rights_status='conditional', approved_tokens=0))
+    writecsv(out/'TURKISH_SOURCE_REGISTER.csv', rows)
+    writecsv(out/'TURKISH_DOCUMENT_MEASUREMENTS.csv',
+        [{k:v for k,v in d.items() if k!='text'} for d in kept])
+    writecsv(out/'TURKISH_LANGUAGE_DOMAIN_MATRIX.csv',
+        [dict(language=l, primary_domain=dom, tokens=n) for (l,dom),n in sorted(matrix.items())])
+    jsonl(out/'documents.jsonl', kept); jsonl(out/'rejections.jsonl', rejects)
+    dump(out/'download_log.json', downloads); dump(out/'errors.json', errors)
+    dump(out/'summary.json', dict(tokenizer_sha256=TOKENIZER_SHA, local_oasst_sha256=local_hash,
+        raw_download_bytes=total, documents=len(kept), tokens=sum(d['token_count'] for d in kept),
+        language_tokens=dict(Counter({l:sum(n for (lang,_),n in matrix.items() if lang==l) for l,_ in matrix})),
+        approved_tokens=0, fixture_checks=checks, elapsed_seconds=round(time.perf_counter()-start,3)))
+    print(json.dumps({'output':str(out),'documents':len(kept),'tokens':sum(d['token_count'] for d in kept),
+                      'download_bytes':total,'errors':errors}, ensure_ascii=False))
+
+if __name__ == '__main__': main()

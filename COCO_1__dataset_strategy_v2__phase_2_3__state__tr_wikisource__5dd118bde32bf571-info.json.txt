@@ -1,0 +1,1 @@
+{"batchcomplete":true,"query":{"pages":[{"pageid":14631,"ns":0,"title":"Yalnız Efe","revisions":[{"revid":169450,"parentid":169449,"timestamp":"2025-01-08T13:45:06Z","sha1":"f0835eed53944c6a52b3f70c48d3ac9fae0b47e2"}]}]}}

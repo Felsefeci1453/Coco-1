@@ -1,0 +1,30 @@
+# Token supply and feasibility
+
+## Measured inventory
+
+The pilot contains 169,052 extracted clean tokens, including 44,773 Turkish tokens. These are observed sample counts, not verified production-ready supply. The pilot is not a training split. The sample does not establish license clearance for training or estimate the total size of its upstream sources.
+
+| Domain | Planned exposures | Observed sample tokens |
+|---|---:|---:|
+| Turkish natural | 60B | 5,830 |
+| Turkish knowledge | 15B | 28,624 |
+| Programming | 22.5B | 27,468 |
+| Mathematics and logic | 18B | 23,768 |
+| Science and technology | 22.5B | 28,889 |
+| English, other and translation | 12B | 54,473 |
+
+These columns measure different things. The budget is consumption and the pilot is unique sampled text after local deduplication. No production supply or shortfall can be inferred by subtracting these columns. Verified available production tokens remain unmeasured. Other potential sources and licensing must be audited separately. Validation and test tokens are excluded from consumption.
+
+## Feasibility
+
+150B consumption is arithmetically possible with repeats, but availability and quality at that scale are unverified. If an independently cleared 75B-token training inventory existed, 150B would average two exposures per token. At 50B it would average three. These are illustrative scenarios, not supply estimates. Repetition may harm learning and must be tracked per domain. The pilot cannot establish that either inventory exists.
+
+## Storage
+
+At 32,000 vocabulary entries, packed uint16 IDs require 2 bytes per token before indexes and metadata. A hypothetical 150B unique-token inventory would occupy 300 GB for IDs alone, or 100 GB for 50B. Consumed tokens do not require separate corpus storage for each repeat. Use uint32 if added IDs exceed the uint16 range. Allow separate space for raw data, text, metadata, temporary processing and held-out splits.
+
+The measured sample uses 566,579 UTF-8 text bytes and 587,214 JSONL bytes for 169,052 tokens. Its source composition is too narrow for production storage projections. The earlier Phase 2 storage report remains a planning reference and is not a measured full-corpus estimate.
+
+## Next decision
+
+Inventory licensed sources by domain and language, audit permissions per work or repository, measure representative batches and cross-source deduplication, then estimate unique train supply and held-out reserves. Acquire no large corpus before human approval. Revisit allocation only with measured evidence.

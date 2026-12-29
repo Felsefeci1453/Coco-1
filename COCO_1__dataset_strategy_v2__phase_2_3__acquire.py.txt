@@ -1,0 +1,440 @@
+"""Phase 2.3: küçük, sürüm sabitli ve inceleme kapılı veri edinimi."""
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import time
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections import Counter, defaultdict
+from html.parser import HTMLParser
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+PROJECT = HERE.parents[1]
+TOKENIZER = PROJECT / "tokenizer/phase6_2_realdata_benchmark/CANDIDATES/hf_byte_bpe/tokenizer.json"
+TOKENIZER_SHA = "ec3da135a6d34e558d2bca42fac6e0390545dcb0f3b30c9811a3e74db4a72f73"
+BASELINE = HERE.parent / "phase_2_2/assessment_v1/documents.jsonl"
+RELEASE = PROJECT / "tokenizer/phase6_1_3_targeted/release_v6"
+TOTAL_LIMIT = 90_000_000_000
+RESERVE = 10_000_000_000
+DOWNLOAD_LIMIT = 6_000_000
+RESPONSE_LIMIT = 2_000_000
+STATE = HERE / "state"
+START_BYTES = 0
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def write_jsonl(path, rows):
+    rows = list(rows)
+    size = sum(len((json.dumps(row, ensure_ascii=False) + "\n").encode("utf-8"))
+               for row in rows)
+    check_space(size)
+    with path.open("w", encoding="utf-8", newline="\n") as f:
+        for row in rows:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def occupied(path):
+    return sum(p.stat().st_size for p in path.rglob("*") if p.is_file()) if path.exists() else 0
+
+
+def check_space(extra=0):
+    used = occupied(HERE)
+    free = shutil.disk_usage(HERE).free
+    if used + extra > TOTAL_LIMIT - RESERVE or free - extra < RESERVE:
+        raise ValueError("Kalıcı veri sınırı veya boş disk rezervi yetersiz")
+
+
+def registry():
+    return read_json(HERE / "sources.json")["sources"]
+
+
+def journal():
+    p = STATE / "transfers.jsonl"
+    return [json.loads(s) for s in p.read_text(encoding="utf-8").splitlines()] if p.exists() else []
+
+
+def transfer_bytes(source=None):
+    return sum(r["bytes"] for r in journal() if source is None or r["source"] == source)
+
+
+def log_transfer(source, name, n):
+    with (STATE / "transfers.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"source": source, "file": name, "bytes": n}) + "\n")
+
+
+def fetch(source, name, url):
+    """Önceden kayıtlı kaynaktan sınırlı aktarım; tamamlanmış dosyayı yeniden indirmez."""
+    STATE.mkdir(exist_ok=True)
+    folder = STATE / source["id"]
+    folder.mkdir(exist_ok=True)
+    dest = folder / (name + ".json")
+    part = folder / (name + ".part")
+    meta = folder / (name + ".sha256")
+    urlmeta = folder / (name + ".url")
+    if urlmeta.exists() and urlmeta.read_text(encoding="utf-8") != url:
+        raise ValueError("Önbellek adresi uyuşmuyor")
+    if dest.exists():
+        if not meta.exists() or digest(dest.read_bytes()) != meta.read_text(encoding="ascii"):
+            raise ValueError("Önbellek SHA256 uyuşmuyor")
+        return read_json(dest)
+    urlmeta.write_text(url, encoding="utf-8")
+    offset = part.stat().st_size if part.exists() else 0
+    remaining = min(DOWNLOAD_LIMIT - (transfer_bytes() - START_BYTES),
+                    source["source_limit_bytes"] - transfer_bytes(source["id"]),
+                    RESPONSE_LIMIT - offset)
+    if remaining <= 0:
+        raise ValueError("İndirme kotası doldu")
+    check_space(remaining)
+    headers = {"User-Agent": "COCO1DataAcquisition/2.3 (bounded local research)",
+               "Accept-Encoding": "identity"}
+    if offset:
+        headers["Range"] = f"bytes={offset}-"
+    request = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(request, timeout=45) as response:
+        if offset and (response.status != 206 or
+                       not response.headers.get("Content-Range", "").startswith(f"bytes {offset}-")):
+            raise ValueError("Sunucu devam aralığını doğrulamadı; kısmi dosya korundu")
+        length = response.headers.get("Content-Length")
+        if length and int(length) > remaining:
+            raise ValueError("Yanıt kaynak kotasını aşıyor")
+        received = 0
+        with part.open("ab" if offset else "wb") as f:
+            while True:
+                # Bir baytlık sınır denetimi de aktarım günlüğüne girer.
+                chunk = response.read(min(65536, remaining - received + 1))
+                if not chunk:
+                    break
+                log_transfer(source["id"], name, len(chunk))
+                if received + len(chunk) > remaining:
+                    raise ValueError("Yanıt kotayı aştı; kısmi dosya korundu")
+                f.write(chunk)
+                received += len(chunk)
+        if length and received != int(length):
+            raise ValueError("Eksik yanıt; kısmi dosya korundu")
+    json.loads(part.read_text(encoding="utf-8"))
+    sha = digest(part.read_bytes())
+    part.replace(dest)
+    meta.write_text(sha, encoding="ascii")
+    return read_json(dest)
+
+
+def api_url(host, **params):
+    return "https://" + host + "/w/api.php?" + urllib.parse.urlencode(
+        {**params, "format": "json", "formatversion": 2})
+
+
+def collect(selected=None):
+    events = []
+    for source in registry():
+        if selected and source["id"] not in selected:
+            continue
+        for doc in source["documents"]:
+            review = doc.get("download_review", {})
+            if not (review.get("reviewer") and review.get("evidence")
+                    and review.get("training_basis") and review.get("redistribution_basis")
+                    and review.get("approved") is True):
+                events.append({"source": source["id"], "title": doc["title"],
+                               "status": "download_review_required"})
+                continue
+            key = digest(doc["title"].encode("utf-8"))[:16]
+            try:
+                # İçerik alınmadan önce revizyon kimliği sabitlenir.
+                query = api_url(source["host"], action="query", prop="revisions",
+                                rvprop="ids|timestamp|sha1", titles=doc["title"])
+                info = fetch(source, key + "-info", query)
+                pages = info.get("query", {}).get("pages", [])
+                if len(pages) != 1 or not pages[0].get("revisions"):
+                    raise ValueError("Belge veya revizyon bulunamadı")
+                rev = pages[0]["revisions"][0]["revid"]
+                url = api_url(source["host"], action="parse", oldid=rev, prop="text|revid")
+                data = fetch(source, key + "-page", url)
+                if data.get("parse", {}).get("revid") != rev:
+                    raise ValueError("Revizyon uyuşmuyor")
+                events.append({"source": source["id"], "title": doc["title"], "revision": rev,
+                               "status": "cached_or_downloaded"})
+            except (OSError, ValueError, KeyError, urllib.error.URLError) as exc:
+                events.append({"source": source["id"], "title": doc["title"],
+                               "status": "error", "error": str(exc)})
+            time.sleep(4)  # Wikimedia isteklerini sıralı ve aralıklı tut.
+    return events
+
+
+class Extractor(HTMLParser):
+    """Yalnızca paragraf metni; atıf işaretleri ve gezinme öğeleri dışarıda."""
+    void = {"br", "hr", "img", "input", "meta", "link", "wbr", "source", "col"}
+    excluded = {"reference", "reflist", "navbox", "toc", "mw-editsection",
+                "catlinks", "noprint", "mw-cite-backlink", "metadata"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack = []
+        self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag in self.void:
+            if tag == "br" and self.stack and not any(x[1] for x in self.stack):
+                self.parts.append("\n")
+            return
+        skip = tag in {"script", "style", "table", "sup", "nav", "footer", "figure",
+                       "pre"} or bool(set((a.get("class") or "").split()) & self.excluded)
+        self.stack.append((tag, skip))
+        if tag in {"p", "dd", "blockquote"} and not any(x[1] for x in self.stack):
+            self.parts.append("\n\n")
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i][0] == tag:
+                del self.stack[i:]
+                break
+        if tag in {"p", "dd", "blockquote"} and not any(x[1] for x in self.stack):
+            self.parts.append("\n\n")
+
+    def handle_data(self, data):
+        if any(t in {"p", "dd", "blockquote"} for t, _ in self.stack) and not any(x[1] for x in self.stack):
+            self.parts.append(data)
+
+    def text(self):
+        return re.sub(r"\n{3,}", "\n\n", "".join(self.parts)).strip()
+
+
+def normalized(s):
+    return " ".join(unicodedata.normalize("NFC", s).split())
+
+
+def shingles(s):
+    words = normalized(s).split()
+    return set(zip(*(words[i:] for i in range(5)))) if len(words) >= 5 else set()
+
+
+def near(a, b):
+    return bool(a and b and min(len(a), len(b)) / max(len(a), len(b)) >= .85
+                and len(a & b) / len(a | b) >= .85)
+
+
+def quality(text):
+    if len(normalized(text)) < 100:
+        return "short"
+    if "\ufffd" in text or any(ord(c) < 32 and c not in "\n\r\t" for c in text):
+        return "corrupt"
+    if re.search(r"(?i)[\w.+-]+@[\w.-]+\.[a-z]{2,}|https?://\S+|\b\d{11}\b", text):
+        return "possible_personal_data_or_url"
+    return None
+
+
+def detect_language(text):
+    folded = text.replace("İ", "i").replace("I", "ı").lower()
+    words = set(re.findall(r"[^\W\d_]+", folded))
+    tr = len(words & {"bir", "ve", "ile", "bu", "için", "olan", "olarak", "da", "de", "çok", "gibi"})
+    en = len(words & {"the", "and", "of", "to", "in", "is", "for", "with", "that", "on", "as", "are"})
+    return ("tr" if tr > en and tr >= 2 else "en" if en > tr and en >= 2 else "und")
+
+
+def tokenizer():
+    if digest(TOKENIZER.read_bytes()) != TOKENIZER_SHA:
+        raise ValueError("Resmî tokenizer SHA256 uyuşmuyor")
+    from tokenizers import Tokenizer
+    return Tokenizer.from_file(str(TOKENIZER))
+
+
+def baseline_index():
+    exact, grams = {}, []
+    candidates = {}
+    for source in registry():
+        for doc in source["documents"]:
+            key = digest(doc["title"].encode("utf-8"))[:16]
+            page = STATE / source["id"] / (key + "-page.json")
+            if page.exists():
+                if digest(page.read_bytes()) != page.with_suffix(".sha256").read_text(encoding="ascii"):
+                    raise ValueError("Önbellek bütünlüğü bozuk: " + page.name)
+                parser = Extractor()
+                parser.feed(read_json(page)["parse"]["text"])
+                candidates[digest(normalized(parser.text()).encode())] = shingles(parser.text())
+    with BASELINE.open(encoding="utf-8") as f:
+        for line in f:
+            row = json.loads(line)
+            text = row.get("text", "")
+            exact[digest(normalized(text).encode())] = row["doc_id"]
+            grams.append((row["doc_id"], shingles(text)))
+    for name in ("train.jsonl", "source_heldout_strict.jsonl", "tatoeba_in_domain.jsonl"):
+        with (RELEASE / name).open(encoding="utf-8") as f:
+            for line in f:
+                row = json.loads(line)
+                text = row["text"]
+                sha = digest(normalized(text).encode())
+                if sha in candidates:
+                    exact[sha] = row["doc_id"]
+                    continue
+                old = shingles(text)
+                for candidate_sha, candidate in candidates.items():
+                    if candidate_sha not in exact and near(candidate, old):
+                        exact[candidate_sha] = row["doc_id"]
+    return exact, grams
+
+
+def process(out, reviews):
+    tok = tokenizer()
+    exact, grams = baseline_index()
+    processed, rejected, quarantine, verified, approved = [], [], [], [], []
+    for source in registry():
+        for doc in source["documents"]:
+            key = digest(doc["title"].encode("utf-8"))[:16]
+            folder = STATE / source["id"]
+            info, page = folder / (key + "-info.json"), folder / (key + "-page.json")
+            if not info.exists() or not page.exists():
+                continue
+            for p in (info, page):
+                if digest(p.read_bytes()) != p.with_suffix(".sha256").read_text(encoding="ascii"):
+                    raise ValueError("Önbellek bütünlüğü bozuk: " + p.name)
+            rev = read_json(info)["query"]["pages"][0]["revisions"][0]["revid"]
+            data = read_json(page)
+            if data["parse"]["revid"] != rev:
+                raise ValueError("Revizyon uyuşmuyor")
+            parser = Extractor()
+            parser.feed(data["parse"]["text"])
+            text = parser.text()
+            doc_id = f"{source['id']}:{rev}"
+            sha = digest(text.encode("utf-8"))
+            domain = doc.get("domain", source.get("domain"))
+            url = f"https://{source['host']}/w/index.php?oldid={rev}"
+            row = {"doc_id": doc_id, "text": text, "language": source["language"],
+                   "detected_language": detect_language(text), "primary_domain": domain,
+                   "source": source["id"], "source_url": url, "revision": rev,
+                   "author": doc.get("author"), "license": source["license"],
+                   "license_url": source["license_url"], "license_evidence": source["evidence_url"],
+                   "attribution": f"{doc['title']} — {url}; katkıcılar: {url}&action=history",
+                   "changes": "HTML paragraf ve diyalog çıkarımı; başlık, tablo ve dipnotlar çıkarıldı",
+                   "text_sha256": sha, "tokens": len(tok.encode(text, add_special_tokens=False).ids),
+                   "split": "unassigned", "status": "processed"}
+            processed.append(row)
+            norm_sha = digest(normalized(text).encode())
+            g = shingles(text)
+            reason = quality(text)
+            duplicate = exact.get(norm_sha)
+            if not duplicate:
+                duplicate = next((ident for ident, old in grams if near(g, old)), None)
+            if duplicate:
+                reason = "duplicate"
+            if not reason and row["detected_language"] != row["language"]:
+                reason = "language_uncertain_or_mismatch"
+            if reason:
+                rejected.append({"doc_id": doc_id, "reason": reason, "duplicate_of": duplicate})
+                continue
+            exact[norm_sha] = doc_id
+            grams.append((doc_id, g))
+            review = reviews.get(doc_id, {})
+            license_ok = (review.get("text_sha256") == sha and review.get("reviewer")
+                          and review.get("evidence") and all(review.get(k) is True for k in
+                          ("license_verified", "attribution_checked", "exceptions_checked")))
+            if license_ok:
+                row["review"] = review
+                row["status"] = "license_verified"
+                verified.append(row.copy())
+            if not (license_ok and review.get("decision") == "approve"
+                    and all(review.get(k) is True for k in
+                            ("training_allowed", "redistribution_allowed", "privacy_checked"))
+                    and review.get("split") in {"train", "evaluation"}
+                    and review.get("work_group") and review.get("source_group")):
+                row["status"] = "quarantine"
+                quarantine.append(row)
+                continue
+            row["review"] = review
+            row["split"] = review["split"]
+            row["status"] = "training_approved" if row["split"] == "train" else "evaluation_approved"
+            approved.append(row)
+    # Aynı eser, kaynak veya yazar iki bölüme dağıtılamaz.
+    groups = {}
+    for row in approved:
+        review = row["review"]
+        keys = [("work", review["work_group"]), ("source", review["source_group"])]
+        if row["author"]:
+            keys.append(("author", row["author"]))
+        for key in keys:
+            if key in groups and groups[key] != row["split"]:
+                raise ValueError("Eğitim/değerlendirme grup sızıntısı: " + str(key))
+            groups[key] = row["split"]
+    for name, rows in (("processed", processed), ("rejections", rejected),
+                       ("quarantine", quarantine), ("license_verified", verified),
+                       ("approved_train", [r for r in approved if r["split"] == "train"]),
+                       ("approved_evaluation", [r for r in approved if r["split"] == "evaluation"])):
+        write_jsonl(out / (name + ".jsonl"), rows)
+    return processed, rejected, quarantine, verified, approved
+
+
+def report(out, results, events):
+    processed, rejected, quarantine, verified, approved = results
+    train = [r for r in approved if r["split"] == "train"]
+    evaluation = [r for r in approved if r["split"] == "evaluation"]
+    totals = Counter()
+    for r in train:
+        totals[r["primary_domain"]] += r["tokens"]
+    summary = {"downloaded_response_bytes_total": transfer_bytes(),
+               "verified_documents": len(verified), "processed_documents": len(processed),
+               "approved_training_tokens": sum(r["tokens"] for r in train),
+               "approved_evaluation_tokens": sum(r["tokens"] for r in evaluation),
+               "processed_tokens_not_necessarily_approved": sum(r["tokens"] for r in processed),
+               "rejected_documents": len(rejected), "quarantined_documents": len(quarantine),
+               "rejection_reasons": dict(Counter(r["reason"] for r in rejected)),
+               "approved_training_by_domain": dict(totals),
+               "processed_tokens_by_language": {
+                   lang: sum(r["tokens"] for r in processed if r["language"] == lang)
+                   for lang in sorted({r["language"] for r in processed})},
+               "processed_tokens_by_domain": {
+                   domain: sum(r["tokens"] for r in processed if r["primary_domain"] == domain)
+                   for domain in sorted({r["primary_domain"] for r in processed})},
+               "deduplication_scope": "Phase 2.2 ve release_v6 train, source_heldout_strict, tatoeba_in_domain; mevcut parti",
+               "near_duplicate_method": "NFC ve boşluk normalizasyonu sonrası 5 sözcüklü kümelerde Jaccard >= 0.85",
+               "phase_directory_bytes": occupied(HERE), "disk_free_bytes": shutil.disk_usage(HERE).free,
+               "persistent_budget_bytes": TOTAL_LIMIT - RESERVE, "reserved_bytes": RESERVE,
+               "remaining_persistent_budget_bytes": TOTAL_LIMIT - RESERVE - occupied(HERE),
+               "source_download_bytes": {s["id"]: transfer_bytes(s["id"]) for s in registry()},
+               "tokenizer_sha256": TOKENIZER_SHA, "events": events}
+    write_json(out / "metrics.json", summary)
+    write_json(out / "sha256.json", {p.name: digest(p.read_bytes()) for p in sorted(out.iterdir())
+                                     if p.is_file() and p.name != "sha256.json"})
+    return summary
+
+
+def main():
+    global START_BYTES
+    ap = argparse.ArgumentParser()
+    ap.add_argument("command", choices=["acquire", "process"])
+    ap.add_argument("--batch", required=True)
+    ap.add_argument("--reviews", type=Path)
+    ap.add_argument("--source", action="append", help="Yalnızca belirtilen kayıtlı kaynak")
+    args = ap.parse_args()
+    if not re.fullmatch(r"batch_\d{3}", args.batch):
+        raise SystemExit("Parti adı batch_001 biçiminde olmalı")
+    out = HERE / "batches" / args.batch
+    if out.exists():
+        raise SystemExit("Parti zaten var; yeni bir ad seçin")
+    check_space()
+    tokenizer()  # Ağdan önce resmî tokenizer ve bağımlılığı doğrula.
+    if args.source and set(args.source) - {s["id"] for s in registry()}:
+        raise SystemExit("Kayıtlı olmayan kaynak")
+    START_BYTES = transfer_bytes()
+    events = collect(set(args.source or [])) if args.command == "acquire" else []
+    out.mkdir(parents=True, exist_ok=False)
+    reviews = read_json(args.reviews) if args.reviews else {}
+    results = process(out, reviews)
+    print(json.dumps(report(out, results, events), ensure_ascii=True, indent=2))
+
+
+if __name__ == "__main__":
+    main()

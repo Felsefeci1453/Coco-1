@@ -1,0 +1,8 @@
+﻿source,raw_download_bytes,collected,extracted,rejected,clean,unique_tokens,exact_removed,near_removed,baseline_sentence_overlap,pii_or_url,other_quality,elapsed_seconds,fetch_seconds,processing_tokens_per_second,clean_text_utf8_bytes,rights_status,approved_tokens
+tr_wikisource,62336,3,3,0,3,9628,0,0,0,0,0,2.121,2.114,1328476.4,38980,conditional,0
+tr_wikibooks,17813,3,3,0,3,1190,0,0,0,0,0,1.29,1.286,292879.8,5874,conditional,0
+tr_science,158342,1,1,0,1,3353,0,0,0,0,0,1.794,1.764,109280.5,14911,conditional,0
+tr_math,0,0,0,0,0,0,0,0,0,0,0,1.059,1.057,0.0,0,conditional,0
+tr_programming,0,0,0,0,0,0,0,0,0,0,0,1.052,1.051,0.0,0,conditional,0
+oasst1_local,0,37,36,37,0,0,30,0,0,0,6,1.919,0,0.0,0,conditional,0
+tatoeba,52776991,500,500,55,445,8060,0,0,27,0,28,27.232,17.835,857.8,32031,conditional,0

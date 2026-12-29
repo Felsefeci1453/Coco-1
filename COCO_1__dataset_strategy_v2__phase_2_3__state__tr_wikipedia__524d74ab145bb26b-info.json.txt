@@ -1,0 +1,1 @@
+{"batchcomplete":true,"query":{"pages":[{"pageid":77326,"ns":0,"title":"Lineer cebir","revisions":[{"revid":37866179,"parentid":37208798,"timestamp":"2026-09-01T13:28:13Z","sha1":"e6213dfc6aac86cf3a2856c971debffd18f68543"}]}]}}

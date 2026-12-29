@@ -1,0 +1,13 @@
+# Preprocessing roadmap
+
+Retain the Phase 2 pipeline design and original reports. The proposed V2 mixture changes sampling priorities, not the model or tokenizer.
+
+1. Build a source register with work-level rights, attribution, permitted uses, revision and acquisition evidence. Quarantine unresolved material.
+2. Stream extraction while preserving code, math and Turkish Unicode. Record structural and source-quality signals. Review language detection on manually labeled Turkish, technical and mixed-language samples.
+3. Classify each document into one primary content category. Record language independently. Resolve technical-domain precedence before natural-language labels.
+4. Deduplicate exact and near matches across sources. Group related works and translations before assigning train, validation and test splits. Audit cross-split overlap.
+5. Measure token counts using the frozen official tokenizer. Track unique usable training tokens, rejected tokens, held-out tokens and repeated exposure separately.
+6. Estimate available supply by domain and language after rights and quality checks. Pilot additional Turkish conversation, literature, mathematics and translations with explicit approval and bounded downloads.
+7. Present audited supply, storage and throughput measurements for human review before any large-scale acquisition or training.
+
+The current pilot is a small source-level sample. It does not implement a production classifier, a complete legal review or training-data certification.

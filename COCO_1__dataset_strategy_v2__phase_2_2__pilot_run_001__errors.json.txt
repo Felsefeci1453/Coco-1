@@ -1,0 +1,72 @@
+[
+  {
+    "source": "tr_wikisource",
+    "item": "Diyet (hikâye)",
+    "error": "'parse'"
+  },
+  {
+    "source": "tr_wikisource",
+    "item": "Bomba (hikâye)",
+    "error": "'parse'"
+  },
+  {
+    "source": "tr_wikibooks",
+    "item": "Matematik",
+    "error": "'parse'"
+  },
+  {
+    "source": "tr_science",
+    "item": "Elektrik devresi",
+    "error": "HTTP Error 429: Too Many Requests"
+  },
+  {
+    "source": "tr_science",
+    "item": "Fotosentez",
+    "error": "HTTP Error 429: Too Many Requests"
+  },
+  {
+    "source": "tr_science",
+    "item": "Atom",
+    "error": "HTTP Error 429: Too Many Requests"
+  },
+  {
+    "source": "tr_math",
+    "item": "Türev",
+    "error": "HTTP Error 429: Too Many Requests"
+  },
+  {
+    "source": "tr_math",
+    "item": "İntegral",
+    "error": "HTTP Error 429: Too Many Requests"
+  },
+  {
+    "source": "tr_math",
+    "item": "Olasılık",
+    "error": "HTTP Error 429: Too Many Requests"
+  },
+  {
+    "source": "tr_math",
+    "item": "Öklid algoritması",
+    "error": "HTTP Error 429: Too Many Requests"
+  },
+  {
+    "source": "tr_programming",
+    "item": "Veri yapısı",
+    "error": "HTTP Error 429: Too Many Requests"
+  },
+  {
+    "source": "tr_programming",
+    "item": "Algoritma",
+    "error": "HTTP Error 429: Too Many Requests"
+  },
+  {
+    "source": "tr_programming",
+    "item": "Programlama dili",
+    "error": "HTTP Error 429: Too Many Requests"
+  },
+  {
+    "source": "tr_programming",
+    "item": "Python (programlama dili)",
+    "error": "HTTP Error 429: Too Many Requests"
+  }
+]

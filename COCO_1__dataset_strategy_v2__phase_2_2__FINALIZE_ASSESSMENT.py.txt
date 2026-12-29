@@ -1,0 +1,72 @@
+"""Complete matrix, add physical snapshot storage and checksum the current assessment."""
+import argparse
+import random
+from collections import Counter
+from pathlib import Path
+from BUILD_ASSESSMENT import HERE, readjson, readcsv, read_jsonl, writecsv, dump, sha
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--assessment', default='assessment_v1')
+    args = ap.parse_args()
+    import re
+    if not re.fullmatch(r'assessment_[A-Za-z0-9_]+', args.assessment): raise SystemExit('Geçersiz dizin')
+    out = HERE/args.assessment
+    rows = [r for r in readcsv(out/'TURKISH_SOURCE_REGISTER.csv') if r['source'] != 'real_turn_turk_research_only']
+    sizes = Counter()
+    for run in ('pilot_run_001','pilot_run_002'):
+        for item in readjson(HERE/run/'download_log.json'):
+            path = HERE/run/item['file']
+            if sha(path.read_bytes()) != item['sha256']: raise AssertionError(str(path))
+            sizes[item['source']] += path.stat().st_size
+    for row in rows: row['physical_snapshot_bytes_both_runs'] = sizes[row['source']]
+    docs = list(read_jsonl(out/'documents.jsonl'))
+    for row in rows:
+        selected = [d for d in docs if d['source'] == row['source']]
+        langs, domains = Counter(), Counter()
+        for d in selected:
+            langs[d['language']] += d['token_count']; domains[d['primary_domain']] += d['token_count']
+        row['primary_language_tokens'] = str(dict(langs))
+        row['primary_domain_tokens'] = str(dict(domains))
+        source = row['source']
+        row['license_evidence_url'] = ('https://huggingface.co/datasets/OpenAssistant/oasst1' if source == 'oasst1_local'
+            else 'https://tatoeba.org/en/downloads' if source == 'tatoeba'
+            else 'https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use')
+        row['document_review'] = 'Check attribution, exceptions, privacy and training rights before use'
+    research = {k:'' for k in rows[0]}
+    research.update(source='real_turn_turk_research_only',
+        official_url='https://huggingface.co/datasets/tugrulbayrak/Real-TurnTurk',
+        license='Apache 2.0, dataset card', license_status='training/privacy unverified',
+        training_rights='excluded; participant consent not verified',
+        attribution='retain license and notices; verify contributor rights',
+        redistribution='review participant consent and dataset terms',
+        commercial_use='Apache 2.0 generally permits commercial use; privacy rights unresolved',
+        privacy='real conversations; no new recordings downloaded',
+        license_evidence_url='https://huggingface.co/datasets/tugrulbayrak/Real-TurnTurk',
+        document_review='Not acquired for this pilot', primary_language_tokens='{}', primary_domain_tokens='{}')
+    for k in ('approved_tokens','raw_download_bytes','collected','extracted','rejected','clean','unique_tokens',
+              'exact_removed','near_removed','baseline_exact_removed','sentence_overlap','other_rejected',
+              'clean_text_bytes','physical_snapshot_bytes_both_runs'):
+        research[k] = 0
+    rows.append(research)
+    writecsv(out/'TURKISH_SOURCE_REGISTER.csv', rows)
+    matrix = Counter()
+    for d in docs: matrix[d['language'],d['primary_domain']] += d['token_count']
+    domains = sorted({d['primary_domain'] for d in docs} | {'instruction_dialogue'})
+    writecsv(out/'TURKISH_LANGUAGE_DOMAIN_MATRIX.csv', [dict(language=l, primary_domain=d, tokens=matrix[l,d])
+             for l in ('tr','en','und') for d in domains])
+    flagged = {'4032665:3909588':'Türkçe söz dizimi', '5112722:5112284':'Doğallık',
+               '3954947:2313719':'Zaman ve kip farkı', '2572205:2245752':'Duygu nüansı'}
+    sample = random.Random(2202).sample([d for d in docs if d['source']=='tatoeba'], 30)
+    review = []
+    for d in sample:
+        key = d['doc_id'].removeprefix('tatoeba:')
+        review.append(dict(doc_id=d['doc_id'], preliminary_review='review' if key in flagged else 'acceptable',
+                           note=flagged.get(key, 'Genel anlam uyumu')))
+    if sum(r['preliminary_review']=='review' for r in review) != 4:
+        raise AssertionError('İncelenen örneklem değişmiş')
+    writecsv(out/'TRANSLATION_REVIEW_SAMPLE.csv', review)
+    dump(out/'sha256.json', {p.name:sha(p.read_bytes()) for p in sorted(out.iterdir())
+                             if p.is_file() and p.name != 'sha256.json'})
+
+if __name__ == '__main__': main()

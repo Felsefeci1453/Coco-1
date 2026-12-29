@@ -1,0 +1,159 @@
+[
+  {
+    "source": "tr_wikisource",
+    "url": "https://tr.wikisource.org/w/api.php?action=parse&page=Ka%C5%9Fa%C4%9F%C4%B1&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_wikisource-3a67a359b4ae.json",
+    "bytes": 9459,
+    "sha256": "41cccc8ae8a86ce6d55cc59d4ba0a6d62aa68aaddcf3419bc899463b8ce388c3",
+    "reused_from": "pilot_run_001"
+  },
+  {
+    "source": "tr_wikisource",
+    "url": "https://tr.wikisource.org/w/api.php?action=parse&page=Pembe+%C4%B0ncili+Kaftan&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_wikisource-7497e1c8198d.json",
+    "bytes": 38832,
+    "sha256": "1ca341d4775c42197f156100d0bb97e9bd73c48f691231a6b67618629739c5ce",
+    "reused_from": "pilot_run_001"
+  },
+  {
+    "source": "tr_wikisource",
+    "url": "https://tr.wikisource.org/w/api.php?action=parse&page=Forsa&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_wikisource-cb1e629c6806.json",
+    "bytes": 13239,
+    "sha256": "904f0c95867f520951bc00e0f2a57a8e821114fec7f2f39d1f08faabddfa101d",
+    "reused_from": "pilot_run_001"
+  },
+  {
+    "source": "tr_wikibooks",
+    "url": "https://tr.wikibooks.org/w/api.php?action=parse&page=Python%2F3.x%2FGiri%C5%9F&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_wikibooks-9eeb272037ec.json",
+    "bytes": 3274,
+    "sha256": "9dbb8e788f97a5a5d56eb65340d2c2289ba1e0dffae32655920ffa3708adf750",
+    "reused_from": "pilot_run_001"
+  },
+  {
+    "source": "tr_wikibooks",
+    "url": "https://tr.wikibooks.org/w/api.php?action=parse&page=Python%2F3.x%2FKomut+sat%C4%B1r%C4%B1&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_wikibooks-01569277b382.json",
+    "bytes": 11212,
+    "sha256": "101d2ba3731a5a40f01203f54bfe08530ab5e301268bac508d10da022e166567",
+    "reused_from": "pilot_run_001"
+  },
+  {
+    "source": "tr_wikibooks",
+    "url": "https://tr.wikibooks.org/w/api.php?action=parse&page=Topoloji%2FGiri%C5%9F+%28Temeller%29&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_wikibooks-46261ac093fc.json",
+    "bytes": 2925,
+    "sha256": "6babe80f06b0c802d2c5727a77143cafee04546256ece87d187e7b764bed5638",
+    "reused_from": "pilot_run_001"
+  },
+  {
+    "source": "tr_science",
+    "url": "https://tr.wikipedia.org/w/api.php?action=parse&page=Termodinamik&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_science-b2bd1ce5afec.json",
+    "bytes": 158342,
+    "sha256": "43ce9d562ed98dcaa079fb1a61951a2d2e7bf25d35e6fda127c7f052de0e72ee",
+    "reused_from": "pilot_run_001"
+  },
+  {
+    "source": "tr_science",
+    "url": "https://tr.wikipedia.org/w/api.php?action=parse&page=Elektrik+devresi&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_science-a8e3c1f56fce.json",
+    "bytes": 17302,
+    "sha256": "c718cd9eeba4c37c2e8549825693fe72ceedf4ada72d0c7f122bae1cbefb354a"
+  },
+  {
+    "source": "tr_science",
+    "url": "https://tr.wikipedia.org/w/api.php?action=parse&page=Fotosentez&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_science-2d82f7bffaf0.json",
+    "bytes": 165152,
+    "sha256": "d8880d08997d65d107076e89db0dbac42dd9c6fda2a22b60ae8aa31bd3738d9b"
+  },
+  {
+    "source": "tr_science",
+    "url": "https://tr.wikipedia.org/w/api.php?action=parse&page=Atom&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_science-84cab9dc1be5.json",
+    "bytes": 156054,
+    "sha256": "c96d54691ec6e611745567da852604a9ad7eb0750d64529bed70ba022f2f5c93"
+  },
+  {
+    "source": "tr_math",
+    "url": "https://tr.wikipedia.org/w/api.php?action=parse&page=T%C3%BCrev&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_math-1036d4435ed0.json",
+    "bytes": 160005,
+    "sha256": "95a79fe73d2f9f6e06597773098fd3a36669f97464ca9a660894d3149a83d5fb"
+  },
+  {
+    "source": "tr_math",
+    "url": "https://tr.wikipedia.org/w/api.php?action=parse&page=%C4%B0ntegral&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_math-bc9237b2dbc2.json",
+    "bytes": 76900,
+    "sha256": "6ff5188ad83e5435b1a5c19c1a4f8be7e2d5341a7cff7b9706354c5ca090d595"
+  },
+  {
+    "source": "tr_math",
+    "url": "https://tr.wikipedia.org/w/api.php?action=parse&page=Olas%C4%B1l%C4%B1k&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_math-a61b0a308e56.json",
+    "bytes": 50278,
+    "sha256": "0998e81b0e25470ee57523dc4d80a89c28075e65a71bac933d63af280ad4d27a"
+  },
+  {
+    "source": "tr_math",
+    "url": "https://tr.wikipedia.org/w/api.php?action=parse&page=%C3%96klid+algoritmas%C4%B1&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_math-a4152846b0b2.json",
+    "bytes": 41137,
+    "sha256": "21d4cb7cf3fcba3fc46582cd9333999cdaf2a8f7046c8173aa679af29c261eb1"
+  },
+  {
+    "source": "tr_programming",
+    "url": "https://tr.wikipedia.org/w/api.php?action=parse&page=Veri+yap%C4%B1s%C4%B1&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_programming-416fd8570eed.json",
+    "bytes": 56019,
+    "sha256": "b392c19996cf43ddda22638700f7f9eaf047a416f5c7085cfa1a0e29e8de3b5d"
+  },
+  {
+    "source": "tr_programming",
+    "url": "https://tr.wikipedia.org/w/api.php?action=parse&page=Algoritma&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_programming-bf086c4b2cb7.json",
+    "bytes": 60912,
+    "sha256": "c6aa262c45cc02b2a13b592ebaed988b862197595b1a64752deba562e4e3b0ec"
+  },
+  {
+    "source": "tr_programming",
+    "url": "https://tr.wikipedia.org/w/api.php?action=parse&page=Programlama+dili&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_programming-f649f4d7176c.json",
+    "bytes": 43900,
+    "sha256": "9b857042c416dc5b4fd37d6eab760f04473ac9e9b30c4978b0429d53389c81d8"
+  },
+  {
+    "source": "tr_programming",
+    "url": "https://tr.wikipedia.org/w/api.php?action=parse&page=Python+%28programlama+dili%29&prop=text%7Crevid&format=json&formatversion=2&redirects=1",
+    "file": "raw/tr_programming-8624d17d3dba.json",
+    "bytes": 402,
+    "sha256": "2d9b48b03a1cbfaa20469ab75f1cb04957d659f6acda6dca1cb7ddb1c4aea88a"
+  },
+  {
+    "source": "tatoeba",
+    "url": "https://downloads.tatoeba.org/exports/per_language/tur/tur_sentences_detailed.tsv.bz2",
+    "file": "raw/tur_sentences_detailed.tsv.bz2",
+    "bytes": 13485617,
+    "sha256": "66d0a24c75af14bf47acc9c8870f29a43234dc684c69883a727918fff9dd744e",
+    "reused_from": "pilot_run_001"
+  },
+  {
+    "source": "tatoeba",
+    "url": "https://downloads.tatoeba.org/exports/per_language/eng/eng_sentences_detailed.tsv.bz2",
+    "file": "raw/eng_sentences_detailed.tsv.bz2",
+    "bytes": 35065217,
+    "sha256": "5f86db739866d0b2950a3fe91bf8d1070843f5c1f9eaf8378eeb84c8877782f4",
+    "reused_from": "pilot_run_001"
+  },
+  {
+    "source": "tatoeba",
+    "url": "https://downloads.tatoeba.org/exports/per_language/tur/tur-eng_links.tsv.bz2",
+    "file": "raw/tur-eng_links.tsv.bz2",
+    "bytes": 4226157,
+    "sha256": "6ffded3ecfae6ea85d9250eebe23f3638b73e000040d5de3a9f008fa28c275b5",
+    "reused_from": "pilot_run_001"
+  }
+]

@@ -1,0 +1,67 @@
+{
+  "downloaded_response_bytes_total": 1047234,
+  "verified_documents": 0,
+  "processed_documents": 7,
+  "approved_training_tokens": 0,
+  "approved_evaluation_tokens": 0,
+  "processed_tokens_not_necessarily_approved": 30755,
+  "rejected_documents": 0,
+  "quarantined_documents": 7,
+  "rejection_reasons": {},
+  "approved_training_by_domain": {},
+  "phase_directory_bytes": 1346810,
+  "disk_free_bytes": 133920419840,
+  "persistent_budget_bytes": 80000000000,
+  "reserved_bytes": 10000000000,
+  "remaining_persistent_budget_bytes": 79998653190,
+  "source_download_bytes": {
+    "tr_wikisource": 58752,
+    "tr_wikipedia": 424703,
+    "en_wikipedia": 563779
+  },
+  "tokenizer_sha256": "ec3da135a6d34e558d2bca42fac6e0390545dcb0f3b30c9811a3e74db4a72f73",
+  "events": [
+    {
+      "source": "tr_wikisource",
+      "title": "Diyet",
+      "revision": 151645,
+      "status": "cached_or_downloaded"
+    },
+    {
+      "source": "tr_wikisource",
+      "title": "İlk Namaz",
+      "revision": 151670,
+      "status": "cached_or_downloaded"
+    },
+    {
+      "source": "tr_wikisource",
+      "title": "Yalnız Efe",
+      "revision": 169450,
+      "status": "cached_or_downloaded"
+    },
+    {
+      "source": "tr_wikipedia",
+      "title": "Lineer cebir",
+      "revision": 37866179,
+      "status": "cached_or_downloaded"
+    },
+    {
+      "source": "tr_wikipedia",
+      "title": "Isı",
+      "revision": 34273226,
+      "status": "cached_or_downloaded"
+    },
+    {
+      "source": "tr_wikipedia",
+      "title": "Bilgisayar bilimi",
+      "revision": 38732541,
+      "status": "cached_or_downloaded"
+    },
+    {
+      "source": "en_wikipedia",
+      "title": "Baltic Sea",
+      "revision": 1390592353,
+      "status": "cached_or_downloaded"
+    }
+  ]
+}

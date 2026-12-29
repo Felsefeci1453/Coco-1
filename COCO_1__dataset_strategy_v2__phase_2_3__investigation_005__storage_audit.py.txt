@@ -1,0 +1,70 @@
+"""Batch 005 için salt okunur bütünlük ve depolama ölçümü. Ağ erişimi yoktur."""
+import hashlib
+import json
+import shutil
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+PHASE = Path(__file__).resolve().parent.parent
+OUT = Path(__file__).resolve().parent
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with path.open('rb') as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def main():
+    # Mantıksal dosya boyutları; dizin girdileri ve ayrılan bloklar dahil değildir.
+    files = [p for p in PHASE.rglob('*') if p.is_file() and not p.is_symlink()]
+    sizes = {}
+    for p in files:
+        key = p.relative_to(PHASE).parts[0]
+        sizes[key] = sizes.get(key, 0) + p.stat().st_size
+    rows = [json.loads(line) for line in (PHASE / 'batches/batch_005/quarantine.jsonl').read_text(encoding='utf-8').splitlines()]
+    checks = [{'doc_id': r['doc_id'], 'matches': hashlib.sha256(r['text'].encode('utf-8')).hexdigest() == r['text_sha256']} for r in rows]
+    sys.path.insert(0, str(PHASE))
+    import acquire
+    pages = {}
+    for path in (PHASE / 'state').rglob('*-page.json'):
+        page = json.loads(path.read_text(encoding='utf-8'))['parse']
+        pages[(path.parent.name, page['revid'])] = page
+    extraction_checks = []
+    for row in rows:
+        page = pages.get((row['source'], row['revision']))
+        parser = acquire.Extractor()
+        if page:
+            parser.feed(page['text'])
+        extraction_checks.append({'doc_id': row['doc_id'], 'matches': bool(page and parser.text() == row['text'])})
+    sidecars = []
+    for p in (PHASE / 'state').rglob('*.sha256'):
+        target = p.with_suffix('.json')
+        sidecars.append(target.is_file() and sha256(target) == p.read_text(encoding='ascii').strip())
+    transfers = [json.loads(line) for line in (PHASE / 'state/transfers.jsonl').read_text(encoding='utf-8').splitlines()]
+    used = sum(sizes.values())
+    disk = shutil.disk_usage(PHASE)
+    result = {
+        'measured_utc': datetime.now(timezone.utc).isoformat(),
+        'phase_path': str(PHASE), 'logical_file_count': len(files),
+        'phase_logical_bytes': used, 'top_level_logical_bytes': sizes,
+        'total_budget_bytes': 90_000_000_000, 'reserve_bytes': 10_000_000_000,
+        'remaining_persistent_budget_bytes': 80_000_000_000 - used,
+        'volume_total_bytes': disk.total, 'volume_used_bytes': disk.used, 'volume_free_bytes': disk.free,
+        'journal_response_body_bytes': sum(r['bytes'] for r in transfers),
+        'document_text_hash_checks': checks,
+        'cached_revision_extraction_checks': extraction_checks,
+        'cache_hashes_checked': len(sidecars), 'cache_hashes_matching': sum(sidecars),
+        'scope': 'Yalnızca Phase 2.3 dizinindeki mantıksal dosya boyutları. Bu anlık ölçüm raporun kendisi yazılmadan önce alınır.'
+    }
+    (OUT / 'storage_snapshot.json').write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    print(json.dumps(result, ensure_ascii=True, indent=2))
+    if not all(c['matches'] for c in checks + extraction_checks) or not all(sidecars):
+        raise SystemExit(1)
+
+
+if __name__ == '__main__':
+    main()

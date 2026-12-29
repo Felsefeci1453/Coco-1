@@ -1,0 +1,37 @@
+{
+  "downloaded_response_bytes_total": 1047234,
+  "verified_documents": 0,
+  "processed_documents": 7,
+  "approved_training_tokens": 0,
+  "approved_evaluation_tokens": 0,
+  "processed_tokens_not_necessarily_approved": 32582,
+  "rejected_documents": 0,
+  "quarantined_documents": 7,
+  "rejection_reasons": {},
+  "approved_training_by_domain": {},
+  "processed_tokens_by_language": {
+    "en": 15288,
+    "tr": 17294
+  },
+  "processed_tokens_by_domain": {
+    "english_other_translation": 15288,
+    "mathematics_logic": 1511,
+    "programming": 5962,
+    "science_technology": 255,
+    "turkish_natural": 9566
+  },
+  "deduplication_scope": "Phase 2.2 ve release_v6 train, source_heldout_strict, tatoeba_in_domain; mevcut parti",
+  "near_duplicate_method": "NFC ve boşluk normalizasyonu sonrası 5 sözcüklü kümelerde Jaccard >= 0.85",
+  "phase_directory_bytes": 2496527,
+  "disk_free_bytes": 133897605120,
+  "persistent_budget_bytes": 80000000000,
+  "reserved_bytes": 10000000000,
+  "remaining_persistent_budget_bytes": 79997503473,
+  "source_download_bytes": {
+    "tr_wikisource": 58752,
+    "tr_wikipedia": 424703,
+    "en_wikipedia": 563779
+  },
+  "tokenizer_sha256": "ec3da135a6d34e558d2bca42fac6e0390545dcb0f3b30c9811a3e74db4a72f73",
+  "events": []
+}

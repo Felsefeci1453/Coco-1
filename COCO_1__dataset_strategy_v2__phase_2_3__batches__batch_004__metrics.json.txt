@@ -1,0 +1,24 @@
+{
+  "downloaded_response_bytes_total": 1047234,
+  "verified_documents": 0,
+  "processed_documents": 7,
+  "approved_training_tokens": 0,
+  "approved_evaluation_tokens": 0,
+  "processed_tokens_not_necessarily_approved": 32582,
+  "rejected_documents": 0,
+  "quarantined_documents": 7,
+  "rejection_reasons": {},
+  "approved_training_by_domain": {},
+  "phase_directory_bytes": 2206352,
+  "disk_free_bytes": 133913169920,
+  "persistent_budget_bytes": 80000000000,
+  "reserved_bytes": 10000000000,
+  "remaining_persistent_budget_bytes": 79997793648,
+  "source_download_bytes": {
+    "tr_wikisource": 58752,
+    "tr_wikipedia": 424703,
+    "en_wikipedia": 563779
+  },
+  "tokenizer_sha256": "ec3da135a6d34e558d2bca42fac6e0390545dcb0f3b30c9811a3e74db4a72f73",
+  "events": []
+}
