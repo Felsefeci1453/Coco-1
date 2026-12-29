@@ -1,0 +1,5 @@
+# Depolama
+
+Ölçüm UTC 2026-12-27T19:16:34.903568+00:00. Ondalık GB kullanılır. Fiziksel boş alan 119,812,186,112 bayt. Fiziksel rezerv 10,000,000,000 bayt. Phase 2.3 2,526,518 bayt, Phase 2.4 8,664,422 bayt. 80.000.000.000 bayt kalıcı sınırdan kalan 79,988,809,060 bayt.
+
+90 GB toplam bütçeden 10 GB çalışma rezervi zaten ayrılmıştır. Fazlar arası kalıcı kullanımda ham dosyalar, çıktılar ve günlükler sayılır. Fiziksel disk boşluğu ayrı ölçülür. Python bağımlılığı ve raporlar faz dizininde olduğundan kalıcı kullanıma dahildir. Sonraki dosyalarla rakam değişir. Bu bir disk bölümü kotası değildir.

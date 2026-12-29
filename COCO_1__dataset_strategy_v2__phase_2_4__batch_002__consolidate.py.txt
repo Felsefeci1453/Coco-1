@@ -1,0 +1,123 @@
+"""İki partinin ölçümlerini yeni bir rapor dizininde birleştirir. Ağ kullanmaz."""
+import csv
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BASE))
+import acquire as a
+
+OUT = Path(__file__).resolve().parent / 'reports_v2'
+
+
+def rows_from(path):
+    with path.open(encoding='utf-8') as f:
+        return [json.loads(line) for line in f]
+
+
+def csv_file(name, rows):
+    with (OUT / name).open('x', encoding='utf-8-sig', newline='') as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def md(name, text):
+    with (OUT / name).open('x', encoding='utf-8') as f:
+        f.write(text.strip() + '\n')
+
+
+def main():
+    if OUT.exists():
+        raise SystemExit('Önceki rapor dizini korunuyor')
+    if a.sha(a.TOKENIZER.read_bytes()) != a.TOKENIZER_SHA:
+        raise SystemExit('Tokenizer özeti uyuşmuyor')
+    sys.path.insert(0, str(BASE / 'vendor'))
+    from tokenizers import Tokenizer
+    tok = Tokenizer.from_file(str(a.TOKENIZER))
+    first = rows_from(BASE / 'results_v1/quarantine.jsonl')
+    second = rows_from(OUT.parent / 'results.jsonl')
+    data = first + second
+    registry, audit, matrix, quality = [], [], [], []
+    ids, totals = set(), defaultdict(lambda: [0, 0])
+    date = a.now()
+    for r in data:
+        doc = r['doc_id'] if 'doc_id' in r else r['id']
+        raw = (BASE / 'raw' if r in first else OUT.parent / 'raw') / (doc + '.pdf')
+        if a.sha(raw.read_bytes()) != r['file_sha256'] or a.sha(r['text'].encode()) != r['text_sha256']:
+            raise SystemExit('Belge özeti uyuşmuyor: ' + doc)
+        encoded = tok.encode(r['text'], add_special_tokens=False).ids
+        if len(encoded) != r['tokens']:
+            raise SystemExit('Token sayısı uyuşmuyor: ' + doc)
+        ids.update(encoded)
+        url = r.get('source_url', r.get('url'))
+        evidence = r['evidence']
+        lang, domain = r.get('language'), r.get('primary_domain', r.get('domain'))
+        source = r.get('source', 'DergiPark')
+        registry.append(dict(doc_id=doc, title=r['title'], author=r['author'], source=source,
+                             source_url=url, evidence_url=evidence, evidence_location='PDF içindeki eser lisans beyanı',
+                             license='CC BY 4.0', license_url=r['license_url'],
+                             training_basis='Lisanslı hakların çoğaltılması ve uyarlanması; ML özel hükmü yok',
+                             commercial_use='koşullu izin', redistribution='atıf ve değişiklik bildirimi ile koşullu',
+                             obligations='Yazar, eser, kaynak ve lisans bağlantısı; değişiklik bildirimi; üçüncü taraf haklarını kontrol et',
+                             checked_at=date))
+        audit.append(dict(doc_id=doc, file_sha256=r['file_sha256'], text_sha256=r['text_sha256'],
+                          work_notice='CC BY 4.0 beyanı görüldü', document_clearance='bekliyor',
+                          training_approval='hayır', checked_at=date,
+                          reason='Üçüncü taraf alıntıları, görseller ve kişisel veri incelemesi gerekli'))
+        totals[(lang, domain)][0] += 1
+        totals[(lang, domain)][1] += r['tokens']
+        quality.append(dict(doc_id=doc, tokens=r['tokens'], pages=r['pages'],
+                            replacement_characters=r['replacement_characters'],
+                            blank_pages=r.get('blank_pages', 'ilk parti kalite raporuna bakın'),
+                            email_patterns=r.get('email_patterns', 'ilk parti kalite raporuna bakın'),
+                            exact_prior_match=r['exact_prior_match'],
+                            sampled_prior_5gram_overlap=r['sampled_prior_5gram_overlap'],
+                            decision='karantina'))
+    for (lang, domain), (count, tokens) in sorted(totals.items()):
+        matrix.append(dict(language=lang, primary_domain=domain, documents=count,
+                           candidate_tokens=tokens, approved_tokens=0))
+    OUT.mkdir()
+    csv_file('VERIFIED_SOURCE_REGISTER.csv', registry)
+    csv_file('DOCUMENT_LICENSE_AUDIT.csv', audit)
+    csv_file('LANGUAGE_DOMAIN_MATRIX.csv', matrix)
+    csv_file('QUALITY_METRICS.csv', quality)
+    total = sum(r['tokens'] for r in data)
+    downloaded = sum(r['download_bytes'] for r in data)
+    s = a.storage()
+    details = '\n'.join(f"- {r.get('doc_id', r.get('id'))}: {r['tokens']:,} token, {r['file_sha256']}" for r in data)
+    md('PHASE_2_4_RESULTS.md', f'''# Phase 2.4 — Birleşik sonuçlar
+
+Ölçüm zamanı UTC {date}. İki partide {len(data)} eser indirildi ve işlendi. PDF gövdesi toplam {downloaded:,} bayt. Karantina metninde {total:,} token oluşumu ve {len(ids):,} farklı token kimliği ölçüldü. Benzersiz metin parçalarının token sayısı ayrıca hesaplanmadı.
+
+Eser düzeyinde CC BY 4.0 beyanı {len(data)} kaynakta görüldü. Tam hak incelemesi ve insan onayı tamamlanan belge 0, eğitim için onaylı token 0. Bu metinler eğitim kümesine aktarılmadı.
+
+{details}
+
+İlk parti `../../results_v1/`, ikinci parti `../results.jsonl` içindedir. Bu sonuçlar sınırlı bir aday havuzudur. Eğitim ve GPU çalıştırılmadı.''')
+    md('DATASET_TOKEN_SUPPLY_REPORT.md', f'''# Token arzı
+
+Ölçülen aday token oluşumu {total:,}; eğitim onaylı token 0. Sayım onaylı HF Byte-Level BPE 32K dosyasıyla, özel token eklenmeden yapıldı. Farklı token kimliği sayısı {len(ids):,}; bu sayı benzersiz metin hacmi değildir.
+
+150 milyar hedefi eğitim sırasında işlenen token sayısıdır. Tekrar sayısı, karışım ve eğitim tasarımı belirlenmeden benzersiz veri gereksinimi veya fizibilite çıkarılamaz. Onaylı arz bakımından hedef için kullanılabilir veri henüz 0.''')
+    md('QUALITY_ASSESSMENT.md', '''# Kalite değerlendirmesi
+
+`QUALITY_METRICS.csv` sayfa ve karakter göstergelerini içerir. PDF çıkarımında tablo, formül, sütun sırası, kaynakça ve iletişim bilgileri sorun oluşturabilir. Dil etiketleri kaynak ve metin incelemesine dayanır, bağımsız dil algılayıcı doğrulaması yapılmadı. Eser düzeyinde beyan tüm alıntıları otomatik kapsamaz. Kalite ve kişisel veri incelemesi bekliyor. Konuşma, kod ve doğal edebiyat kapsamı bu küçük örneklemde yetersiz.''')
+    md('DEDUPLICATION_REPORT.md', '''# Tekilleştirme ve sızıntı
+
+NFC ve boşluk normalizasyonu sonrası tam belge SHA256 karşılaştırması yapıldı. Önceki Phase 2.2, 2.3 batch 005 ve release_v6 veri dosyaları ile önceki parti karşılaştırıldı. Yakın eşleşme taraması deterministik olarak yaklaşık 1/16 oranında seçilen kelime 5-gram özetlerinin aday içindeki kapsamasını ölçer. Sonuçlar kararı otomatik vermez; kısa pasaj, çeviri ve aynı eser/yazar sızıntısını dışlamaz. `QUALITY_METRICS.csv` ölçümleri içerir. Eğitim/değerlendirme ayrımı henüz yapılmadı.''')
+    md('STORAGE_REPORT.md', f'''# Depolama
+
+Ölçüm UTC {date}. Phase 2.3 dizini {s['phase_2_3_bytes']:,} bayt, Phase 2.4 dizini {s['phase_2_4_bytes']:,} bayt. 80.000.000.000 bayt kalıcı bütçeden bu iki dizin çıkarılınca {s['persistent_remaining_bytes']:,} bayt kalır. 90 GB toplamdan 10 GB işlem rezervi ayrılmıştır. Fiziksel disk boşluğu {s['physical_free_bytes']:,} bayttır ve proje bütçesinden bağımsızdır. Sonraki rapor yazımları bu ölçümden sonra birkaç bayt ekler. Diğer proje dizinleri bu bütçeye dahil edilmedi.''')
+    md('NEXT_PHASE_RECOMMENDATIONS.md', '''# Sonraki adımlar
+
+Önce karantinadaki eserlerin alıntılarını, görsellerini, kişisel verilerini ve atıf gereksinimlerini belge bazında inceleyin. Açık izinli Türkçe edebiyat, konuşma ve kod kaynaklarında eksikler sürüyor. Sonraki küçük partide kaynak başına hak beyanını, beklenen boyutu ve bağımsız değerlendirme ayrımını doğrulayın. Aynı yazar ve eserin sürümlerini birlikte gruplandırın. İnsan onayı olmadan eğitim havuzuna geçirmeyin. Büyük indirme veya eğitim kararı için eldeki kanıt yetersiz.''')
+    manifest = {p.name: a.sha(p.read_bytes()) for p in sorted(OUT.iterdir()) if p.is_file()}
+    a.write_json(OUT / 'SHA256SUMS.json', manifest)
+    print(json.dumps(dict(documents=len(data), tokens=total, bytes=downloaded, unique_token_ids=len(ids), storage=s)))
+
+
+if __name__ == '__main__':
+    main()

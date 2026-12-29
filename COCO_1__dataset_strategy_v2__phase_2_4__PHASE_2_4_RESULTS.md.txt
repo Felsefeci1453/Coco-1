@@ -1,0 +1,12 @@
+# Phase 2.4 — Sonuçlar
+
+Ölçüm zamanı UTC: 2026-12-27T19:16:34.903568+00:00. İlk parti tamamlandı. İndirilen PDF gövdesi 3,977,633 bayt. Aktarım günlüğü `transfers.jsonl` içindedir. İki eser işlendi, iki eser düzeyinde CC BY 4.0 beyanı doğrulandı. Tam belge hak incelemesi ve insan onayı bekliyor. Eğitim için onaylı belge ve token sayısı sıfırdır.
+
+- math1449 — 60,715 token, 94 sayfa, SHA256 `48cbede11ebb982a03c23b964b68ba8c7cd47f817adf483f1746beca6375140c`.
+- turkish1295 — 124,298 token, 218 sayfa, SHA256 `619bd9f24861c019d93a8ba6af4b8d7b8aea2754b8d8ce014bb28365300b7a28`.
+
+`results_v1/quarantine.jsonl` yalnızca inceleme içindir. Önceki fazlar, tokenizer ve B3 değiştirilmedi. Eğitim veya GPU çalıştırılmadı. Bu pilot iki aynı yayınevi kaynağına dayandığı için geniş kapsama sağlamaz.
+
+## Yeniden üretim
+
+Proje kökünden `./.venv/Scripts/python.exe` (COCO_1 içindeki sanal ortam) veya eşdeğer Python kullanın. Phase dizininde `acquire.py --download` önbelleği SHA256 ile doğrular. `results_v1` mevcutsa yeniden yazmaz. Yeni deneyi ayrı bir proje kopyasında çalıştırın. `report.py` mevcut raporları değiştirmez. `pypdf==6.21.4` yerel `vendor` altında, `tokenizers` mevcut sanal ortamda kullanıldı. Önce `requirements.txt` bağımlılıklarını ayrı ortama kurun.

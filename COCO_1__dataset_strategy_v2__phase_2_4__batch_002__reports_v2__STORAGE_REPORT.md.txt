@@ -1,0 +1,3 @@
+# Depolama
+
+Ölçüm UTC 2026-12-27T19:21:07.964952+00:00. Phase 2.3 dizini 2,526,518 bayt, Phase 2.4 dizini 10,656,614 bayt. 80.000.000.000 bayt kalıcı bütçeden bu iki dizin çıkarılınca 79,986,816,868 bayt kalır. 90 GB toplamdan 10 GB işlem rezervi ayrılmıştır. Fiziksel disk boşluğu 116,847,157,248 bayttır ve proje bütçesinden bağımsızdır. Sonraki rapor yazımları bu ölçümden sonra birkaç bayt ekler. Diğer proje dizinleri bu bütçeye dahil edilmedi.

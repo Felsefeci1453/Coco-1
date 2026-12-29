@@ -1,0 +1,118 @@
+"""İkinci küçük parti. Kaynak beyanları incelendi; tüm çıktılar karantinada kalır."""
+import json
+import re
+import sys
+import urllib.request
+from pathlib import Path
+from urllib.parse import urlparse
+
+BASE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BASE))
+import acquire as a
+
+HERE = Path(__file__).resolve().parent
+SOURCES = [
+    dict(id='ibad1810705', title='Bir Dijital Oyunla Matematik Kavram Öğretimi: Aritmetiğin Temel Teoremi', author='Muhammed Tüncer; Mustafa Gök', url='https://dergipark.org.tr/tr/download/article-file/5362005', evidence='https://doi.org/10.21733/ibad.1810705', language='tr', domain='mathematics_logic'),
+    dict(id='joebs1422252', title='Bağlantısallık Probleminin Cezalı Regresyon Yöntemleri İle Giderilmesi', author='Emel Ciger; Evrim Ersin Kangal', url='https://dergipark.org.tr/en/download/article-file/3670222', evidence='https://dergipark.org.tr/en/download/article-file/3670222', language='tr', domain='science_technology'),
+    dict(id='jitsa1721729', title='Magnetic Levitation and Intelligent Transportation Systems: Superconductivity and Electrodynamics in Maglev Trains', author='Muhammet Arucu', url='https://dergipark.org.tr/tr/download/article-file/4968274', evidence='https://doi.org/10.51513/jitsa.1721729', language='en', domain='science_technology'),
+]
+LIMIT = 5_000_000
+
+
+def fetch(s):
+    raw = HERE / 'raw'
+    raw.mkdir(exist_ok=True)
+    dest, meta = raw / (s['id'] + '.pdf'), raw / (s['id'] + '.json')
+    part, state = raw / (s['id'] + '.part'), raw / (s['id'] + '.resume.json')
+    if dest.exists():
+        info = a.read_json(meta)
+        if a.sha(dest.read_bytes()) != info['sha256']:
+            raise ValueError('Önbellek özeti uyuşmuyor')
+        return info
+    offset = part.stat().st_size if part.exists() else 0
+    prior = a.read_json(state) if state.exists() else {}
+    if offset and (prior.get('url') != s['url'] or not prior.get('etag')):
+        raise ValueError('Devam için ETag gerekli; kısmi dosya korundu')
+    headers = {'User-Agent': 'COCO1-Research/2.4', 'Accept-Encoding': 'identity'}
+    if offset:
+        headers.update({'Range': f'bytes={offset}-', 'If-Range': prior['etag']})
+    a.check_space(LIMIT)
+    with urllib.request.urlopen(urllib.request.Request(s['url'], headers=headers), timeout=90) as r:
+        if urlparse(r.geturl()).hostname != 'dergipark.org.tr':
+            raise ValueError('Beklenmeyen kaynak adresi')
+        if offset and (r.status != 206 or not r.headers.get('Content-Range', '').startswith(f'bytes {offset}-') or r.headers.get('ETag') != prior['etag']):
+            raise ValueError('Devam aralığı doğrulanamadı')
+        length, etag = r.headers.get('Content-Length'), r.headers.get('ETag')
+        if length and offset + int(length) > LIMIT:
+            raise ValueError('Boyut sınırı aşılıyor')
+        a.write_json(state, dict(url=s['url'], etag=etag))
+        received = 0
+        with part.open('ab' if offset else 'wb') as out:
+            while True:
+                chunk = r.read(min(65536, LIMIT-offset-received+1))
+                if not chunk:
+                    break
+                received += len(chunk)
+                with (HERE / 'transfers.jsonl').open('a', encoding='utf-8') as log:
+                    log.write(json.dumps(dict(source=s['id'], bytes=len(chunk), time=a.now())) + '\n')
+                if offset + received > LIMIT:
+                    raise ValueError('Boyut sınırı aşıldı')
+                out.write(chunk)
+        if length and received != int(length):
+            raise ValueError('Eksik yanıt; kısmi dosya korundu')
+    data = part.read_bytes()
+    if not data.startswith(b'%PDF-'):
+        raise ValueError('Yanıt PDF değil')
+    part.rename(dest)
+    info = dict(url=s['url'], bytes=len(data), sha256=a.sha(data), etag=etag, time=a.now())
+    a.write_json(meta, info)
+    return info
+
+
+def main():
+    if sys.argv[1:] != ['--download']:
+        raise SystemExit('İndirme için --download gerekli')
+    if (HERE / 'results.jsonl').exists():
+        raise SystemExit('Önceki sonuçlar korunuyor')
+    if a.sha(a.TOKENIZER.read_bytes()) != a.TOKENIZER_SHA:
+        raise SystemExit('Tokenizer özeti uyuşmuyor')
+    sys.path.insert(0, str(BASE / 'vendor'))
+    from pypdf import PdfReader
+    from tokenizers import Tokenizer
+    tok = Tokenizer.from_file(str(a.TOKENIZER))
+    downloads = [fetch(s) for s in SOURCES]
+    exact, grams = a.prior_index()
+    with (BASE / 'results_v1/quarantine.jsonl').open(encoding='utf-8') as f:
+        for line in f:
+            text = json.loads(line)['text']
+            exact.add(a.sha(a.normalized(text).encode()))
+            grams.update(a.sampled_grams(text))
+    rows = []
+    for s, d in zip(SOURCES, downloads):
+        pdf = PdfReader(HERE / 'raw' / (s['id'] + '.pdf'))
+        pages = [p.extract_text() or '' for p in pdf.pages]
+        text = '\n\f\n'.join(pages)
+        if not text.strip() or not re.search(r'cc by 4\.0|creativecommons\.org/licenses/by/4\.0', text, re.I):
+            raise ValueError('Eser lisans beyanı doğrulanamadı: ' + s['id'])
+        g = a.sampled_grams(text)
+        norm = a.sha(a.normalized(text).encode())
+        rows.append(dict(**s, text=text, file_sha256=d['sha256'], download_bytes=d['bytes'],
+                         text_sha256=a.sha(text.encode()), tokens=len(tok.encode(text, add_special_tokens=False).ids),
+                         pages=len(pages), blank_pages=sum(not p.strip() for p in pages),
+                         replacement_characters=text.count('\ufffd'),
+                         email_patterns=len(re.findall(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}', text)),
+                         exact_prior_match=norm in exact, sampled_prior_5gram_overlap=len(g & grams)/len(g) if g else None,
+                         license='CC BY 4.0', license_url='https://creativecommons.org/licenses/by/4.0/',
+                         license_status='work_notice_verified_third_party_review_pending', approval_status='quarantine',
+                         changes='PDF metni çıkarıldı; görseller dahil edilmedi, sayfa ayrımları korundu.'))
+        exact.add(norm)
+        grams.update(g)
+    with (HERE / 'results.jsonl').open('x', encoding='utf-8', newline='\n') as f:
+        for row in rows:
+            f.write(json.dumps(row, ensure_ascii=False) + '\n')
+    print(json.dumps(dict(documents=len(rows), tokens=sum(r['tokens'] for r in rows), approved_tokens=0,
+                          downloaded_bytes=sum(r['download_bytes'] for r in rows)), ensure_ascii=False))
+
+
+if __name__ == '__main__':
+    main()

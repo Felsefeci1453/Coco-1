@@ -1,0 +1,4 @@
+{
+  "url": "https://dergipark.org.tr/en/download/article-file/3670222",
+  "etag": null
+}

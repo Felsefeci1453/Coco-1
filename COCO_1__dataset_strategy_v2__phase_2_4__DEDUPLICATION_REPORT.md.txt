@@ -1,0 +1,5 @@
+# Tekilleştirme ve sızıntı
+
+Metinler NFC ve boşluk normalizasyonuyla SHA256 üzerinden Phase 2.2, Phase 2.3 batch_005 ve release_v6 eğitim, kaynak-ayrık değerlendirme ve Tatoeba kümelerine karşı karşılaştırıldı. Tam belge eşleşmesi bulunmadı. Örneklenen beş sözcüklü parçalar için önceki belgelerde görülme oranı `quarantine.jsonl` içindeki `sampled_prior_5gram_overlap` alanındadır. İkinci eser için ilk yeni eser de indekse dahildir.
+
+Bu oran tüm metne ilişkin örneklenmiş parça kapsamasıdır. Yakın kopya veya çeviri sızıntısının kesin dışlandığını göstermez. Aynı kitap, yazar ve kaynak bazında bağımsız değerlendirme ayrımı henüz yapılmadı. Onay öncesinde tam yakın-kopya ve eser grubu incelemesi gerekir.

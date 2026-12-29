@@ -1,0 +1,6 @@
+﻿doc_id,tokens,pages,replacement_characters,blank_pages,email_patterns,exact_prior_match,sampled_prior_5gram_overlap,decision
+math1449,60715,94,0,ilk parti kalite raporuna bakın,ilk parti kalite raporuna bakın,False,0.0,karantina
+turkish1295,124298,218,0,ilk parti kalite raporuna bakın,ilk parti kalite raporuna bakın,False,0.004536962903656259,karantina
+ibad1810705,19921,22,0,0,2,False,0.007246376811594203,karantina
+joebs1422252,5173,5,0,0,2,False,0.006944444444444444,karantina
+jitsa1721729,17321,18,0,0,1,False,0.0,karantina

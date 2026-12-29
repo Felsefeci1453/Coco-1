@@ -1,0 +1,7 @@
+{
+  "url": "https://dergipark.org.tr/tr/download/article-file/4968274",
+  "bytes": 723114,
+  "sha256": "4288f4964d98c407d8bf51534c530fcedcf3e25e9d0c3b0b9647aa1a6fa03896",
+  "etag": null,
+  "time": "2026-12-27T19:19:42.158886+00:00"
+}

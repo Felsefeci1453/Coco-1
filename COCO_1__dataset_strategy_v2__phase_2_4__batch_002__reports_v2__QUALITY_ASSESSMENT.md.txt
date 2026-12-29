@@ -1,0 +1,3 @@
+# Kalite değerlendirmesi
+
+`QUALITY_METRICS.csv` sayfa ve karakter göstergelerini içerir. PDF çıkarımında tablo, formül, sütun sırası, kaynakça ve iletişim bilgileri sorun oluşturabilir. Dil etiketleri kaynak ve metin incelemesine dayanır, bağımsız dil algılayıcı doğrulaması yapılmadı. Eser düzeyinde beyan tüm alıntıları otomatik kapsamaz. Kalite ve kişisel veri incelemesi bekliyor. Konuşma, kod ve doğal edebiyat kapsamı bu küçük örneklemde yetersiz.

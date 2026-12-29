@@ -1,0 +1,6 @@
+﻿doc_id,declared_language,heuristic_language,language_scores,email_patterns,flags,decision,approval
+math1449,tr,tr,"{""tr"": 1785, ""en"": 123, ""de"": 0, ""fr"": 65, ""es"": 133}",2,iletişim_bilgisi,karantina,hayır
+turkish1295,tr,tr,"{""tr"": 5868, ""en"": 974, ""de"": 21, ""fr"": 245, ""es"": 942}",13,iletişim_bilgisi,karantina,hayır
+ibad1810705,tr,tr,"{""tr"": 690, ""en"": 300, ""de"": 2, ""fr"": 13, ""es"": 23}",2,iletişim_bilgisi,karantina,hayır
+joebs1422252,tr,tr,"{""tr"": 208, ""en"": 103, ""de"": 6, ""fr"": 15, ""es"": 21}",2,iletişim_bilgisi,karantina,hayır
+jitsa1721729,en,en,"{""tr"": 51, ""en"": 1168, ""de"": 0, ""fr"": 41, ""es"": 19}",1,iletişim_bilgisi,karantina,hayır

@@ -1,0 +1,7 @@
+{
+  "time": "2026-12-27T19:21:54.124438+00:00",
+  "documents": 5,
+  "report_manifests_verified": true,
+  "approved_documents": 0,
+  "language_method": "function-word heuristic; mixed-language documents require review"
+}

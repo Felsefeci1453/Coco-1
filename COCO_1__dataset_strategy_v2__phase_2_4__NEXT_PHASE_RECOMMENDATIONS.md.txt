@@ -1,0 +1,7 @@
+# Sonraki adımlar
+
+1. İki kitabın bölüm yazarlarını, üçüncü taraf alıntılarını ve varsa istisnaları inceleyin. Atıfları bölüm düzeyinde tamamlayın, telefon ve e-posta gibi içerikleri ayıklayın. İnsan kararı ve metin SHA256 eşleşmesi olmadan eğitim onayı vermeyin.
+2. [Protein Adsorpsiyonu Üzerine Bir Derleme](https://www.ozguryayinlari.com/site/tr/catalog/book/392/chapter/1552) sayfasında eser düzeyinde CC BY 4.0 ve yazarlar görüldü. Henüz dosya edinilmedi. Yayıncının belge dosyası erişimi ve üçüncü taraf hakları doğrulandıktan sonra küçük bir parti için değerlendirin.
+3. Türkçe doğal düzyazı, edebiyat, diyalog ve yazılım alanlarında farklı sağlayıcılardan lisansı eser düzeyinde doğrulanmış kaynaklar bulun. Bu partinin tamamı eğitim odaklıdır.
+4. Kaynak ve yazar gruplarını ayırarak değerlendirme seti oluşturun. Kalıcı parça indeksiyle yakın kopya ve çeviri denetimi yapın. Lisans, dağıtım ve eğitim koşulları belirsiz kaynakları karantinada tutun.
+5. Yeni partilerde gerçek token arzını ve kaynak başına yoğunlaşmayı ölçün. Karışım ve tekrar planı onaylanmadan 150B hedefinin karşılanabilir olduğunu varsaymayın.

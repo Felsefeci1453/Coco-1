@@ -1,0 +1,13 @@
+# Kaynak ve atıf inceleme notları
+
+Birleşik kayıt tablosundaki kitap adları kısaltılmıştır. PDF kapaklarındaki tam adlar aşağıdadır.
+
+- `math1449` — *Matematik Eğitiminde İnsan–Yapay Zekâ Etkileşimi: Matematiksel Düşünme, Doğrulama ve Öğretmenin Değişen Rolü*. Kapakta Ferit Gürbüz yer alır. Bölüm ve eser içi atıflar ayrıca incelenmelidir. DOI `10.58830/ozgur.pub1449`.
+- `turkish1295` — *Türkçe Öğretiminde Dijital Dönüşüm: Yapay Zekâ Destekli Uygulamalar*. Editörler Şengül Kılıç Avan ve İhsan Kalenderoğlu. Bölüm yazarlarının atıfları ayrıca çıkarılmalıdır. DOI `10.58830/ozgur.pub1295`.
+- `ibad1810705` — Muhammed Tüncer ve Mustafa Gök, *Bir Dijital Oyunla Matematik Kavram Öğretimi: Aritmetiğin Temel Teoremi*. DOI `10.21733/ibad.1810705`. Lisans bildirimi PDF ilk sayfada.
+- `joebs1422252` — Emel Ciger ve Evrim Ersin Kangal, *Bağlantısallık Probleminin Cezalı Regresyon Yöntemleri İle Giderilmesi*. Lisans bildirimi PDF ilk sayfada.
+- `jitsa1721729` — Muhammet Arucu, *Magnetic Levitation and Intelligent Transportation Systems: Superconductivity and Electrodynamics in Maglev Trains*. DOI `10.51513/jitsa.1721729`. Lisans bildirimi PDF ilk sayfada.
+
+CC BY 4.0, lisans verenin sahip olduğu haklar kapsamında çoğaltma ve uyarlamaya izin verir. Makine öğrenmesine özel açık bir hüküm tespit edilmedi. Paylaşımda atıf, lisans bağlantısı ve değişiklik bildirimi gerekir. Üçüncü taraf materyali, kişisel veriler ve bölüm bazındaki istisnalar için ayrı inceleme gerekir. [Lisans metni](https://creativecommons.org/licenses/by/4.0/legalcode.en).
+
+Beş belgenin metin çıkarımında da iletişim bilgisi örüntüsü bulundu. Bu örüntüler eğitim öncesi inceleme ve gerektiğinde temizleme gerektirir. Hiçbir belge eğitim için onaylanmadı.

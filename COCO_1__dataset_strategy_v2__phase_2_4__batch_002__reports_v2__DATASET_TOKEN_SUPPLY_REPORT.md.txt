@@ -1,0 +1,5 @@
+# Token arzı
+
+Ölçülen aday token oluşumu 227,428; eğitim onaylı token 0. Sayım onaylı HF Byte-Level BPE 32K dosyasıyla, özel token eklenmeden yapıldı. Farklı token kimliği sayısı 12,547; bu sayı benzersiz metin hacmi değildir.
+
+150 milyar hedefi eğitim sırasında işlenen token sayısıdır. Tekrar sayısı, karışım ve eğitim tasarımı belirlenmeden benzersiz veri gereksinimi veya fizibilite çıkarılamaz. Onaylı arz bakımından hedef için kullanılabilir veri henüz 0.

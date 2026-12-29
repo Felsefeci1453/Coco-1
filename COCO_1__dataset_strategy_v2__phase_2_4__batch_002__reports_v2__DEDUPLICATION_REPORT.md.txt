@@ -1,0 +1,3 @@
+# Tekilleştirme ve sızıntı
+
+NFC ve boşluk normalizasyonu sonrası tam belge SHA256 karşılaştırması yapıldı. Önceki Phase 2.2, 2.3 batch 005 ve release_v6 veri dosyaları ile önceki parti karşılaştırıldı. Yakın eşleşme taraması deterministik olarak yaklaşık 1/16 oranında seçilen kelime 5-gram özetlerinin aday içindeki kapsamasını ölçer. Sonuçlar kararı otomatik vermez; kısa pasaj, çeviri ve aynı eser/yazar sızıntısını dışlamaz. `QUALITY_METRICS.csv` ölçümleri içerir. Eğitim/değerlendirme ayrımı henüz yapılmadı.

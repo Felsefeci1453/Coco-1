@@ -1,0 +1,13 @@
+# Phase 2.4 — Birleşik sonuçlar
+
+Ölçüm zamanı UTC 2026-12-27T19:21:07.964952+00:00. İki partide 5 eser indirildi ve işlendi. PDF gövdesi toplam 5,765,493 bayt. Karantina metninde 227,428 token oluşumu ve 12,547 farklı token kimliği ölçüldü. Benzersiz metin parçalarının token sayısı ayrıca hesaplanmadı.
+
+Eser düzeyinde CC BY 4.0 beyanı 5 kaynakta görüldü. Tam hak incelemesi ve insan onayı tamamlanan belge 0, eğitim için onaylı token 0. Bu metinler eğitim kümesine aktarılmadı.
+
+- math1449: 60,715 token, 48cbede11ebb982a03c23b964b68ba8c7cd47f817adf483f1746beca6375140c
+- turkish1295: 124,298 token, 619bd9f24861c019d93a8ba6af4b8d7b8aea2754b8d8ce014bb28365300b7a28
+- ibad1810705: 19,921 token, aaf3a763449e865a2bff18ba3272242253f0b7fbc4afe77ea70c43b8c31ee2d4
+- joebs1422252: 5,173 token, fee9b51e5c0c0580a05c1454fd7d37b41da60bd9dc33d1722462262b831e6e6e
+- jitsa1721729: 17,321 token, 4288f4964d98c407d8bf51534c530fcedcf3e25e9d0c3b0b9647aa1a6fa03896
+
+İlk parti `../../results_v1/`, ikinci parti `../results.jsonl` içindedir. Bu sonuçlar sınırlı bir aday havuzudur. Eğitim ve GPU çalıştırılmadı.

@@ -1,0 +1,14 @@
+# Phase 2.4 yeniden üretim
+
+Birleşik sonuçlar `batch_002/reports_v2/` içindedir. Ana dizindeki raporlar ilk partinin tarihsel sonuçlarıdır. `batch_002/reports_v2_incomplete/` ilk birleştirme denemesinin eksik çıktısıdır ve sonuç olarak kullanılmamalıdır.
+
+Mevcut raporları değiştirmeden doğrulamak için COCO_1 kökünde aşağıdaki komutları ayrı bir proje kopyasında çalıştırın. Doğrulama çıktısı zaten varsa betik durur.
+
+```powershell
+$python = '.\.venv\Scripts\python.exe'
+& $python -B .\dataset_strategy_v2\phase_2_4\batch_002\validate.py
+```
+
+Yeni ve boş bir Phase 2.4 çıktı alanında ilk parti için `acquire.py --download`, ardından `report.py` çalıştırılır. İkinci parti için `batch_002/acquire_batch.py --download`, ardından `batch_002/consolidate.py` çalıştırılır. Python ortamında `tokenizers` gerekir. PDF çıkarımı için yerel `vendor` dizinindeki pypdf kullanılır. İndirme yalnızca sabit, önceden incelenmiş kaynaklara gider; kısmi devam için sunucunun ETag ve Range desteği gerekir. Ağ erişimi olmadan mevcut sonuçlardan rapor üretilebilir.
+
+Eğitim onayı bu betikler tarafından verilmez. Kaynak beyanı, üçüncü taraf alıntıları ve kişisel veri incelemesi ayrı tutulur. Dil taraması durak sözcüklerine dayalı sezgiseldir. `validation_v1/quality_language_review.csv` inceleme işaretlerini gösterir.

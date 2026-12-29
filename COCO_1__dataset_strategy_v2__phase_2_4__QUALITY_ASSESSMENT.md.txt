@@ -1,0 +1,5 @@
+# Kalite değerlendirmesi
+
+`QUALITY_METRICS.csv` PDF sayfa boşluğu, Unicode değiştirme karakteri, harf oranı, tek harfli sözcük oranı ve e-posta örüntülerini ölçer. `results_v1` içindeki kalite puanı yalnızca değiştirme karakteri cezasıdır ve insan kalite puanı değildir. Türkçe etiketi kaynak bildirimi ve işlev sözcüğü sezgisine dayanır. Çok dilli bölümler bağımsız dil doğrulamasından geçmedi.
+
+PDF metni çıkarımı satır kırılması, bozuk boşluk, tablo ve formül sırası hataları üretebilir. Ön sayfalar iletişim bilgileri içerebilir. Eğitim öncesi bölüm bazında kalite, kişisel veri, alıntı, görsel ve kaynakça incelemesi gerekir. Görseller çıkarılmadı. Hiçbir metin otomatik onaylanmadı.

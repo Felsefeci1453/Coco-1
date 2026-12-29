@@ -1,0 +1,17 @@
+# Phase 2.4 — Yürütme planı
+
+27 Aralık 2026. Hedef, 150 milyar **işlenen** eğitim tokenıdır. Benzersiz veri miktarı ve tekrar sayısı henüz belirlenmemiştir.
+
+1. Phase 2.2 ve 2.3 raporlarını, kaynak kayıtlarını, karantina kararlarını ve mevcut tokenizer özetini salt okunur incele. Önceki sonuçları değiştirme.
+2. İlk küçük partide yalnızca yayıncının eser üzerinde CC BY 4.0 beyanı bulunan iki Türkçe eğitim kitabını incele. Kaynak lisansı ile belgeye özel üçüncü taraf haklarını ayır. Atıf ve yeniden dağıtım koşullarını kaydet. Kitapların özgün metin, alıntı ve görselleri için insan incelemesi gerekir.
+3. Kaynakları boyut sınırıyla indir, kesinti durumunda doğrulanmış HTTP aralığıyla sürdür. Aktarılan gövde baytlarını ve SHA256 değerlerini kaydet. Önceki kaynakları yeniden indirme.
+4. PDF metnini yerelde çıkar. Dil ve kalite için sınırlı sezgisel ölçümler kullan; bunların insan değerlendirmesi olmadığını belirt. Resmi HF tokenizer ile özel token eklemeden say. Tam/yakın kopyaları kontrol et, kaynak ve lisans bilgilerini koru.
+5. Belgeleri karantinada tut. Hiçbir belgeyi otomatik onaylama; onaylı eğitim çıktısı üretme. Kaynak lisansı incelemesi, belge eğitim onayı değildir.
+6. Her partiden sonra gerçek aktarım, token, lisans, kopya ve disk ölçümlerini raporla. Kalıcı faz bütçesi 90 GB eksi 10 GB rezervdir. Fiziksel disk boşluğunu ayrıca ölç. Önceki fazlar ile yeni fazın kullanımını birlikte izle.
+7. Eğitim, GPU deneyi, tokenizer veya B3 değişikliği yapma. Daha geniş edinimden önce kaynak ve hak incelemesi gerektiren açıkları bildir.
+
+## İlk kaynaklar
+
+- [Matematik Eğitiminde İnsan–Yapay Zekâ Etkileşimi](https://www.ozguryayinlari.com/site/tr/catalog/download/1449/6900/15482), editör Ferit Gürbüz, DOI [10.58830/ozgur.pub1449](https://doi.org/10.58830/ozgur.pub1449). PDF başındaki CC BY 4.0 bildirimi incelendi.
+- [Türkçe Öğretiminde Dijital Dönüşüm](https://www.ozguryayinlari.com/site/tr/catalog/download/1295/6174/14045), editörler Şengül Kılıç Avan ve İhsan Kalenderoğlu, DOI [10.58830/ozgur.pub1295](https://doi.org/10.58830/ozgur.pub1295). PDF başındaki CC BY 4.0 bildirimi incelendi.
+- [CC BY 4.0 hukuk metni](https://creativecommons.org/licenses/by/4.0/legalcode) ve [CC yapay zekâ rehberi](https://creativecommons.org/using-cc-licensed-works-for-ai-training-2/). Lisans, lisans verenin sahip olduğu haklarla sınırlıdır. Makine öğrenmesi için ayrıca açık bir madde içermez. Lisans kapsamındaki çoğaltma ve uyarlama ticari kullanımı da kapsar. Üçüncü taraf içerikleri ve ilgili hukuk ayrıca incelenir.

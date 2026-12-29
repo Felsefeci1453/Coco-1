@@ -1,0 +1,7 @@
+{
+  "url": "https://www.ozguryayinlari.com/site/tr/catalog/download/1295/6174/14045",
+  "sha256": "619bd9f24861c019d93a8ba6af4b8d7b8aea2754b8d8ce014bb28365300b7a28",
+  "bytes": 2445256,
+  "time": "2026-12-27T19:14:04.405735+00:00",
+  "etag": "\"6ace9e0e-254fc8\""
+}

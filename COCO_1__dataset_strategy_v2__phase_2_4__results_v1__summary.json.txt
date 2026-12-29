@@ -1,0 +1,17 @@
+{
+  "time": "2026-12-27T19:14:25.416725+00:00",
+  "documents": 2,
+  "tokens": 185013,
+  "approved_tokens": 0,
+  "license_cleared_documents": 0,
+  "work_license_notices": 2,
+  "downloaded_file_bytes": 3977633,
+  "storage": {
+    "phase_2_3_bytes": 2526518,
+    "phase_2_4_bytes": 8649751,
+    "persistent_limit_bytes": 80000000000,
+    "persistent_remaining_bytes": 79988823731,
+    "physical_free_bytes": 121328889856,
+    "physical_reserve_bytes": 10000000000
+  }
+}

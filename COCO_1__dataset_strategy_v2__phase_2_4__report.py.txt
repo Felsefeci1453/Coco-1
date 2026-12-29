@@ -1,0 +1,142 @@
+"""Karantina sonuçlarından ölçüm ve denetim raporları üretir. Ağ kullanmaz."""
+import csv
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+from acquire import HERE, SOURCES, TOKENIZER, TOKENIZER_SHA, sha, storage, now
+
+NAMES = ['PHASE_2_4_RESULTS.md', 'VERIFIED_SOURCE_REGISTER.csv', 'DOCUMENT_LICENSE_AUDIT.csv',
+         'DATASET_TOKEN_SUPPLY_REPORT.md', 'LANGUAGE_DOMAIN_MATRIX.csv', 'QUALITY_ASSESSMENT.md',
+         'DEDUPLICATION_REPORT.md', 'STORAGE_REPORT.md', 'NEXT_PHASE_RECOMMENDATIONS.md',
+         'QUALITY_METRICS.csv', 'SHA256SUMS.json']
+
+
+def write_csv(name, fields, rows):
+    with (HERE / name).open('w', encoding='utf-8-sig', newline='') as f:
+        writer = csv.DictWriter(f, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def write_md(name, text):
+    (HERE / name).write_text(text.strip() + '\n', encoding='utf-8')
+
+
+def main():
+    if any((HERE / n).exists() for n in NAMES):
+        raise SystemExit('Raporlar zaten var; mevcut sonuçlar korunuyor.')
+    sys.path.insert(0, str(HERE / 'vendor'))
+    from pypdf import PdfReader
+    from tokenizers import Tokenizer
+    if sha(TOKENIZER.read_bytes()) != TOKENIZER_SHA:
+        raise SystemExit('Tokenizer özeti uyuşmuyor')
+    tok = Tokenizer.from_file(str(TOKENIZER))
+    with (HERE / 'results_v1/quarantine.jsonl').open(encoding='utf-8') as f:
+        rows = [json.loads(l) for l in f]
+    summary = json.loads((HERE / 'results_v1/summary.json').read_text(encoding='utf-8'))
+    date = now()
+    quality, registry, audit, matrix = [], [], [], []
+    total = sum(r['tokens'] for r in rows)
+    token_ids = set()
+    for r in rows:
+        src = next(s for s in SOURCES if s['id'] == r['doc_id'])
+        raw = HERE / 'raw' / (r['doc_id'] + '.pdf')
+        if sha(raw.read_bytes()) != r['file_sha256'] or sha(r['text'].encode()) != r['text_sha256']:
+            raise SystemExit('Belge özeti uyuşmuyor: ' + r['doc_id'])
+        ids = tok.encode(r['text'], add_special_tokens=False).ids
+        if len(ids) != r['tokens']:
+            raise SystemExit('Token sayısı uyuşmuyor')
+        token_ids.update(ids)
+        pages = [p.extract_text() or '' for p in PdfReader(raw).pages]
+        letters = sum(c.isalpha() for c in r['text'])
+        words = re.findall(r'\w+', r['text'])
+        single = sum(len(w) == 1 for w in words)
+        contact = len(re.findall(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}', r['text']))
+        quality.append(dict(doc_id=r['doc_id'], pages=len(pages), blank_pages=sum(not p.strip() for p in pages),
+                            characters=len(r['text']), alphabetic_fraction=round(letters/max(1,len(r['text'])), 4),
+                            single_letter_word_fraction=round(single/max(1,len(words)), 4),
+                            replacement_characters=r['replacement_characters'], email_patterns=contact,
+                            turkish_function_word_hits=r['turkish_function_word_hits'],
+                            quality_decision='human_review_pending'))
+        registry.append(dict(source_id=r['doc_id'], title=r['title'], author_editor=r['author'],
+                             source_url=r['source_url'], evidence_url=r['evidence'],
+                             evidence_location='PDF copyright page 2', license=r['license'], license_url=r['license_url'],
+                             training_basis='CC BY 4.0 licensed rights; no explicit ML clause',
+                             commercial_use='allowed_with_conditions', redistribution='allowed_with_attribution',
+                             obligations='credit; link license; indicate changes; check third-party rights',
+                             verification_date=date, status='work_notice_verified_review_pending'))
+        audit.append(dict(doc_id=r['doc_id'], source_url=r['source_url'], evidence_url=r['evidence'],
+                          file_sha256=r['file_sha256'], text_sha256=r['text_sha256'], license=r['license'],
+                          work_notice='verified', document_clearance='pending', training_approval='no',
+                          redistribution='conditional_for_licensed_material', checked_at=date,
+                          reason='third-party quotations, chapter credits and rights require review'))
+        matrix.append(dict(language='tr', language_basis='source_label_and_function_word_heuristic',
+                           primary_domain=r['primary_domain'], documents=1, candidate_tokens=r['tokens'], approved_tokens=0))
+    write_csv('VERIFIED_SOURCE_REGISTER.csv', list(registry[0]), registry)
+    write_csv('DOCUMENT_LICENSE_AUDIT.csv', list(audit[0]), audit)
+    write_csv('LANGUAGE_DOMAIN_MATRIX.csv', list(matrix[0]), matrix)
+    write_csv('QUALITY_METRICS.csv', list(quality[0]), quality)
+    s = storage()
+    details = '\n'.join(f"- {r['doc_id']} — {r['tokens']:,} token, {r['pages']} sayfa, SHA256 `{r['file_sha256']}`." for r in rows)
+    write_md('PHASE_2_4_RESULTS.md', f'''# Phase 2.4 — Sonuçlar
+
+Ölçüm zamanı UTC: {date}. İlk parti tamamlandı. İndirilen PDF gövdesi {summary['downloaded_file_bytes']:,} bayt. Aktarım günlüğü `transfers.jsonl` içindedir. İki eser işlendi, iki eser düzeyinde CC BY 4.0 beyanı doğrulandı. Tam belge hak incelemesi ve insan onayı bekliyor. Eğitim için onaylı belge ve token sayısı sıfırdır.
+
+{details}
+
+`results_v1/quarantine.jsonl` yalnızca inceleme içindir. Önceki fazlar, tokenizer ve B3 değiştirilmedi. Eğitim veya GPU çalıştırılmadı. Bu pilot iki aynı yayınevi kaynağına dayandığı için geniş kapsama sağlamaz.
+
+## Yeniden üretim
+
+Proje kökünden `./.venv/Scripts/python.exe` (COCO_1 içindeki sanal ortam) veya eşdeğer Python kullanın. Phase dizininde `acquire.py --download` önbelleği SHA256 ile doğrular. `results_v1` mevcutsa yeniden yazmaz. Yeni deneyi ayrı bir proje kopyasında çalıştırın. `report.py` mevcut raporları değiştirmez. `pypdf==6.21.4` yerel `vendor` altında, `tokenizers` mevcut sanal ortamda kullanıldı. Önce `requirements.txt` bağımlılıklarını ayrı ortama kurun.
+''')
+    write_md('DATASET_TOKEN_SUPPLY_REPORT.md', f'''# Token arzı
+
+Resmî HF Byte-Level BPE 32K, SHA256 `{TOKENIZER_SHA}`, özel token eklenmeden kullanıldı. Eser bazında ayrı ve tam eşleşmeyen aday metinlerin toplamı {total:,} token. Bu sayı tekrar eden parçalar çıkarılmış bir eğitim korpusu değildir. Farklı sözlük token kimliği sayısı {len(token_ids):,}; bu değer token arzı ile aynı ölçü değildir.
+
+- Belge düzeyinde hak incelemesi tamamlanan: 0.
+- İnsan tarafından eğitime onaylanan: 0 token.
+- Bu partiye göre 150.000.000.000 eğitim tokenı işleme hedefinin karşılanma oranı: %0. Eğitim tekrarları ve önceki onaylı verinin miktarı burada varsayılmadı.
+- Phase 2.3 karantinası bu sayılara dahil edilmedi. Toplam proje arzı için önceki onaylı kümeler ayrıca sayılmalıdır.
+
+150B bir işleme bütçesidir. Benzersiz veri ihtiyacı tekrar sayısına ve karışım kararına bağlıdır. Bu sonuç hedefin uygulanabilirliğini kanıtlamaz.
+''')
+    write_md('QUALITY_ASSESSMENT.md', '''# Kalite değerlendirmesi
+
+`QUALITY_METRICS.csv` PDF sayfa boşluğu, Unicode değiştirme karakteri, harf oranı, tek harfli sözcük oranı ve e-posta örüntülerini ölçer. `results_v1` içindeki kalite puanı yalnızca değiştirme karakteri cezasıdır ve insan kalite puanı değildir. Türkçe etiketi kaynak bildirimi ve işlev sözcüğü sezgisine dayanır. Çok dilli bölümler bağımsız dil doğrulamasından geçmedi.
+
+PDF metni çıkarımı satır kırılması, bozuk boşluk, tablo ve formül sırası hataları üretebilir. Ön sayfalar iletişim bilgileri içerebilir. Eğitim öncesi bölüm bazında kalite, kişisel veri, alıntı, görsel ve kaynakça incelemesi gerekir. Görseller çıkarılmadı. Hiçbir metin otomatik onaylanmadı.
+''')
+    write_md('DEDUPLICATION_REPORT.md', '''# Tekilleştirme ve sızıntı
+
+Metinler NFC ve boşluk normalizasyonuyla SHA256 üzerinden Phase 2.2, Phase 2.3 batch_005 ve release_v6 eğitim, kaynak-ayrık değerlendirme ve Tatoeba kümelerine karşı karşılaştırıldı. Tam belge eşleşmesi bulunmadı. Örneklenen beş sözcüklü parçalar için önceki belgelerde görülme oranı `quarantine.jsonl` içindeki `sampled_prior_5gram_overlap` alanındadır. İkinci eser için ilk yeni eser de indekse dahildir.
+
+Bu oran tüm metne ilişkin örneklenmiş parça kapsamasıdır. Yakın kopya veya çeviri sızıntısının kesin dışlandığını göstermez. Aynı kitap, yazar ve kaynak bazında bağımsız değerlendirme ayrımı henüz yapılmadı. Onay öncesinde tam yakın-kopya ve eser grubu incelemesi gerekir.
+''')
+    write_md('STORAGE_REPORT.md', f'''# Depolama
+
+Ölçüm UTC {date}. Ondalık GB kullanılır. Fiziksel boş alan {s['physical_free_bytes']:,} bayt. Fiziksel rezerv {s['physical_reserve_bytes']:,} bayt. Phase 2.3 {s['phase_2_3_bytes']:,} bayt, Phase 2.4 {s['phase_2_4_bytes']:,} bayt. 80.000.000.000 bayt kalıcı sınırdan kalan {s['persistent_remaining_bytes']:,} bayt.
+
+90 GB toplam bütçeden 10 GB çalışma rezervi zaten ayrılmıştır. Fazlar arası kalıcı kullanımda ham dosyalar, çıktılar ve günlükler sayılır. Fiziksel disk boşluğu ayrı ölçülür. Python bağımlılığı ve raporlar faz dizininde olduğundan kalıcı kullanıma dahildir. Sonraki dosyalarla rakam değişir. Bu bir disk bölümü kotası değildir.
+''')
+    write_md('NEXT_PHASE_RECOMMENDATIONS.md', '''# Sonraki adımlar
+
+1. İki kitabın bölüm yazarlarını, üçüncü taraf alıntılarını ve varsa istisnaları inceleyin. Atıfları bölüm düzeyinde tamamlayın, telefon ve e-posta gibi içerikleri ayıklayın. İnsan kararı ve metin SHA256 eşleşmesi olmadan eğitim onayı vermeyin.
+2. [Protein Adsorpsiyonu Üzerine Bir Derleme](https://www.ozguryayinlari.com/site/tr/catalog/book/392/chapter/1552) sayfasında eser düzeyinde CC BY 4.0 ve yazarlar görüldü. Henüz dosya edinilmedi. Yayıncının belge dosyası erişimi ve üçüncü taraf hakları doğrulandıktan sonra küçük bir parti için değerlendirin.
+3. Türkçe doğal düzyazı, edebiyat, diyalog ve yazılım alanlarında farklı sağlayıcılardan lisansı eser düzeyinde doğrulanmış kaynaklar bulun. Bu partinin tamamı eğitim odaklıdır.
+4. Kaynak ve yazar gruplarını ayırarak değerlendirme seti oluşturun. Kalıcı parça indeksiyle yakın kopya ve çeviri denetimi yapın. Lisans, dağıtım ve eğitim koşulları belirsiz kaynakları karantinada tutun.
+5. Yeni partilerde gerçek token arzını ve kaynak başına yoğunlaşmayı ölçün. Karışım ve tekrar planı onaylanmadan 150B hedefinin karşılanabilir olduğunu varsaymayın.
+''')
+    files = [HERE / n for n in NAMES if n != 'SHA256SUMS.json']
+    files += list((HERE / 'raw').glob('*.pdf')) + list((HERE / 'raw').glob('*.json'))
+    files += [HERE / 'results_v1/quarantine.jsonl', HERE / 'results_v1/summary.json', HERE / 'transfers.jsonl',
+              HERE / 'acquire.py', HERE / 'report.py', HERE / 'EXECUTION_PLAN.md', HERE / 'requirements.txt']
+    hashes = {str(p.relative_to(HERE)).replace('\\\\','/'): sha(p.read_bytes()) for p in files}
+    (HERE / 'SHA256SUMS.json').write_text(json.dumps(hashes, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+
+
+if __name__ == '__main__':
+    main()

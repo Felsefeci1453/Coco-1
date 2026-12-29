@@ -1,0 +1,5 @@
+﻿language,primary_domain,documents,candidate_tokens,approved_tokens
+en,science_technology,1,17321,0
+tr,mathematics_logic,1,19921,0
+tr,science_technology,1,5173,0
+tr,turkish_knowledge,2,185013,0

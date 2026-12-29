@@ -1,0 +1,73 @@
+"""Yerel doğrulama, dil ve kalite taraması. Hiçbir belgeyi eğitime onaylamaz."""
+import csv
+import json
+import re
+import sys
+import unicodedata
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+BASE = HERE.parent
+sys.path.insert(0, str(BASE))
+import acquire as a
+
+WORDS = {
+    'tr': set('bir ve bu için ile olarak olan da de daha veya gibi göre'.split()),
+    'en': set('the and of to in is for with this that are from'.split()),
+    'de': set('der die das und ist für mit von ein eine den zu'.split()),
+    'fr': set('le la les et des de du est pour une dans avec'.split()),
+    'es': set('el la los las de y en es para una con del'.split()),
+}
+
+
+def verify_manifest(root, manifest):
+    for name, digest in a.read_json(manifest).items():
+        if a.sha((root / name).read_bytes()) != digest:
+            raise ValueError('Özet uyuşmuyor: ' + name)
+
+
+def main():
+    verify_manifest(HERE / 'reports_v2', HERE / 'reports_v2/SHA256SUMS.json')
+    verify_manifest(BASE, BASE / 'SHA256SUMS.json')
+    out = HERE / 'validation_v1'
+    if out.exists():
+        raise SystemExit('Önceki doğrulama korunuyor')
+    documents = []
+    for path in (BASE / 'results_v1/quarantine.jsonl', HERE / 'results.jsonl'):
+        with path.open(encoding='utf-8') as f:
+            documents.extend(json.loads(line) for line in f)
+    results = []
+    for r in documents:
+        text = r['text']
+        words = re.findall(r'\w+', unicodedata.normalize('NFC', text).casefold())
+        scores = {lang: sum(w in vocab for w in words) for lang, vocab in WORDS.items()}
+        best = max(scores, key=scores.get) if max(scores.values()) else 'und'
+        contacts = len(re.findall(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}', text))
+        flags = []
+        if contacts:
+            flags.append('iletişim_bilgisi')
+        if r['replacement_characters']:
+            flags.append('unicode_çıkarım_hatası')
+        if not text.strip():
+            flags.append('boş')
+        if best != r['language']:
+            flags.append('dil_incelemesi')
+        if r['exact_prior_match'] or (r['sampled_prior_5gram_overlap'] or 0) >= 0.2:
+            flags.append('benzerlik_incelemesi')
+        results.append(dict(doc_id=r.get('doc_id', r.get('id')), declared_language=r['language'],
+                            heuristic_language=best, language_scores=json.dumps(scores, ensure_ascii=False),
+                            email_patterns=contacts, flags=';'.join(flags),
+                            decision='karantina', approval='hayır'))
+    out.mkdir()
+    with (out / 'quality_language_review.csv').open('x', encoding='utf-8-sig', newline='') as f:
+        writer = csv.DictWriter(f, fieldnames=list(results[0]))
+        writer.writeheader()
+        writer.writerows(results)
+    a.write_json(out / 'verification.json', dict(time=a.now(), documents=len(results),
+                 report_manifests_verified=True, approved_documents=0,
+                 language_method='function-word heuristic; mixed-language documents require review'))
+    print(json.dumps(dict(documents=len(results), manifests_verified=True, approved=0)))
+
+
+if __name__ == '__main__':
+    main()
