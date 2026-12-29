@@ -1,0 +1,18 @@
+# Language and domain policy
+
+Assign exactly one primary domain to each document. Track language independently. Retain source URL, revision or version, license and license evidence, attribution, quality score, token count, split, deduplication decision and duplicate reference. Preserve original text and provenance.
+
+## Domain precedence
+
+1. Formal mathematics and logic explanations go to mathematics, including formal proofs. Ordinary code belongs to programming.
+2. Software code, API references and software engineering documentation go to programming.
+3. Scientific and engineering explanations go to science, including Turkish or English scientific text.
+4. Turkish encyclopedic, factual and educational reference material goes to Turkish knowledge.
+5. Turkish literature, everyday prose and genuine dialogue go to Turkish natural language.
+6. Remaining English and other language material and translation pairs go to the multilingual category. English should be its largest component.
+
+Resolve mixed documents by predominant purpose and record secondary tags without adding their tokens to another domain. Keep translation groups together across splits. An English scientific paper is science with language en. A Turkish mathematics explanation is mathematics with language tr. Use undetermined or nonlinguistic labels when appropriate and retain detection confidence. Review uncertain labels and licenses before use.
+
+## Accounting and quality
+
+Sum tokens once by primary domain and once independently by language. These are two views of the same tokens. Use the official tokenizer without added special tokens for corpus counts. Track code and multilingual documents separately where language detection is uncertain. Reject or quarantine corrupted, duplicate, unlicensed or low-quality material with reasons recorded. Keep source, work and translation groups separated between training and evaluation. Never count validation or test tokens as training consumption.

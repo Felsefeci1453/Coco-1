@@ -1,0 +1,40 @@
+# COCO-1 Phase 2 — 150B token feasibility
+
+## Decision
+
+150B consumed tokens is technically plausible as a training budget. **150B distinct, cleaned, rights-cleared tokens at the proposed Turkish weight is not demonstrated.** No source inventory has established that supply. The proposal requires 81B Turkish tokens, including 52.5B natural Turkish tokens. Do not procure data, train, or commit the mixture before review. A repeated smaller corpus can consume 150B tokens but does not create 150B unique tokens.
+
+## Repository audit
+
+Paths are relative to the repository root. Existing files were inspected as evidence, not modified.
+
+| Asset | Evidence and status |
+|---|---|
+| `coco_model/b3_config.json` | B3 configuration records 32,000 vocabulary and 32,768 context; architecture left unchanged. The supplied 21-test result is historical and was not rerun in this planning phase. |
+| `tokenizer/source/` | Corpus preparation, normalization, deduplication, training, export, evaluation and compatibility scripts exist. These are pilot utilities, not a proven 150B pipeline. |
+| `tokenizer/phase6_1_3_targeted/release_v6/` | Historical report records 6,239,855 training tokens, 1,423,241 source-held-out tokens, 1,421,366 strict held-out tokens and 873,495 Tatoeba evaluation tokens. Strict held-out is an alternative view, not extra data. Counts are historical, not remeasured with the official tokenizer. |
+| `tokenizer/phase6_3_1_gap_closure/` | Evaluation cards and results exist; mathematics and programming evaluation sources must remain isolated. |
+| `tokenizer/phase6_3_4_gguf_runtime_validation/` | Candidate fingerprints and runtime compatibility assessment; do not treat candidate exports as interchangeable. |
+| `storage/phase6_3_2_storage_pilot/` | Format measurements and SHA256 manifest; source pilot is not representative of production. |
+| `storage/phase6_3_3_shard_pipeline_validation/` | Resumable candidate-isolated pilot, 250K-token local shards; report records 1,996,056 HF tokens from 30,043 retained documents. Production 500M shards were proposed, not validated. |
+| `tokenizer/phase6_1_3_targeted/REPORT.md` | Historical notes flag uncertain example-level rights, limited Turkish dialogue and author overlap. `source_heldout_strict.jsonl` removes a known overlap but missing authors prevent proof of full independence. |
+
+Pilot releases, additions, strict views and candidate encodings overlap. Do not sum them. Existing metadata and license allowlists are not legal clearance. Official tokenizer identity must be pinned by artifact hash and verified against the project’s selected artifact before future counting; no tokenizer was changed or run in this audit.
+
+## Supply and rights
+
+The strongest **conditional** candidates are page-level licensed Wikimedia text, individually verified public-domain books, article-level PMC open-access material and permissively licensed code/documentation. Turkish conversational and long-form text are the largest supply uncertainties. Obtain written permissions for news, blogs and forums without an explicit compatible grant. Prefer authorized publishers and retain edition, revision and contributor provenance. See the source register for restrictions and source URLs.
+
+FineWeb and FineWeb-2 have substantial published scale, but database licenses do not establish rights in every underlying page. They are discovery candidates, not cleared inventory. OpenStax explicitly requests permission for LLM training; exclude without permission. arXiv submission permission does not generally grant broad reuse. Stack Exchange and Wikimedia have attribution and share-alike considerations. Have qualified counsel review training, output and redistribution obligations for the intended jurisdictions and business use.
+
+## Budget accounting
+
+Track raw bytes and documents → cleaned documents → unique tokenized documents → eligible selected training tokens → consumed training tokens. Maintain separate validation/test counters. Exclude duplicates, quarantined records, held-out works and rejected content from the selected total. Count special tokens under a versioned boundary policy. Record unique inventory, sampling repeats, padding, dropped tokens and actual consumed non-padding tokens independently. Curriculum changes sampling and may introduce repetition.
+
+The proposed mixture is a planning target in `DATA_MIXTURE_PROPOSAL.json`. Turkish is 54% overall, English 27%, other languages 14%, and language-neutral code 5%. The categories are mutually exclusive. At 150B, general knowledge is 22.5B, science 15B, mathematics 10.5B and programming 12B. Measure available supply before committing; never silently fill deficits with repeats.
+
+## Risks and next stage
+
+Technical risks include tokenizer/version drift, near-duplicate translations, source-level leakage, unrepresentative language identification, storage and interrupted jobs. Legal and privacy risks include uncertain grants, license incompatibility, personal data and redistribution restrictions. A cleaned dataset can still contain harmful or private material. Rights review and sampling audits are mandatory gates.
+
+Next request human approval for a bounded source-by-source pilot with explicit byte limits, source revisions, allowed licenses and storage budget. Measure eligible unique COCO tokens and retention by language/domain, then revise the mixture and storage plan. Do not start bulk acquisition or processing until approved. See `DATA_PIPELINE_DESIGN.md` and `DATA_QUALITY_CHECKLIST.md` for the proposed gates.

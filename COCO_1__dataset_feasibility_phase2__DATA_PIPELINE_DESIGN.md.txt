@@ -1,0 +1,53 @@
+# Proposed reproducible data pipeline
+
+This is a design only. No source acquisition or large-scale processing is authorized by this document.
+
+## Stages
+
+1. Ingest approved source revisions using bounded streaming reads. Record license evidence, source URL, retrieval time, source checksum and original document identifier. Preserve originals when permitted.
+2. Validate encoding and decode strictly. Record failures and transformation versions. Preserve Turkish casing and meaningful whitespace.
+3. Identify language with confidence and mixed-language labels. Audit Turkish, code and mathematics samples manually.
+4. Extract HTML main content and remove boilerplate while preserving code, tables and mathematical notation where feasible.
+5. Filter ads and spam using versioned rules. Retain rejection reasons and aggregate counts.
+6. Detect corruption, repeated fragments and replacement characters. Quarantine uncertain cases.
+7. Review personal and sensitive information, remove or quarantine flagged records, and audit false positives and negatives. Restrict access to raw records.
+8. Apply domain-aware length limits. Preserve document and source identities across chunks.
+9. Deduplicate exact original and normalized text using hashes. Use normalization for comparison without silently changing the training text.
+10. Detect near duplicates using versioned fingerprints and candidate verification. Evaluate thresholds on sampled pairs.
+11. Deduplicate across sources and translations using work, edition, author and translation-group identifiers. Record unresolved relationships.
+12. Preserve per-document provenance, attribution, license evidence, transformations and decision history. Quarantine unknown rights.
+13. Freeze validation and test by source/work group before train selection. Check exact, near and translated overlap across splits. Never move held-out examples into training.
+14. Encode with the pinned official COCO tokenizer and hash its artifacts. Record special-token and document-boundary policy. Never retrain it here.
+15. Count actual tokens per document, language, domain and license. Compare selected supply to quotas and separately track repeats.
+16. Write deterministic shards and document indexes with checksums. Commit completed shards atomically and checkpoint source offsets and dedup state.
+
+## Proposed directories
+
+```text
+data_pipeline/                 # proposed implementation, not created in this phase
+  configs/                    # pinned sources, policies, quotas, seeds
+  ingestion/                  # adapters and source manifests
+  transforms/                 # extraction, quality and privacy filters
+  dedup/                      # fingerprints, indexes and split checks
+  tokenization/               # read-only tokenizer adapter
+  sharding/                   # deterministic writer and reader
+  state/                      # checkpoint schema and recovery
+  tests/                      # small licensed fixtures and integration tests
+data_runs/<run_id>/           # separate authorized output location
+  manifests/ quarantine/ logs/ checkpoints/
+  train/ validation/ test/
+```
+
+Use stable IDs derived from source revision and source record ID, plus content hashes. Sort records by a stable keyed hash with a fixed seed and explicit tie-breaker. Use filenames such as `train-000000-<contenthash>.bin` and matching indexes. Pin code revision, tokenizer hash, filter configuration and input manifest hash in each run. Maintain an on-disk dedup index with bounded memory.
+
+## Recovery and isolation
+
+Checkpoint only committed shards. Write to a temporary name, verify count and checksum, then publish the manifest entry. On restart verify input/config fingerprints and existing checksums, discard only explicitly identified incomplete temporary outputs under an approved run directory, and resume from the last committed offset. Fail closed on changed inputs or inconsistent state. Keep separate split manifests and prohibit readers from mixing evaluation into training.
+
+## Implementation roadmap
+
+1. Obtain approval for specific sources, licenses, bounded bytes and storage location. Implement manifest schema and rights gate with tiny fixtures.
+2. Implement streaming extraction, filtering and rejection accounting; test Turkish Unicode and code preservation.
+3. Add grouped deduplication, split isolation and leakage tests. Manually review sampled decisions.
+4. Integrate the pinned tokenizer read-only, validate counts and special tokens, then adapt the existing shard pilot for restartable writes.
+5. Run a separately approved small CPU pilot. Measure retention, throughput, peak disk/RAM and rights-cleared supply. Recalculate the budget before scaling.

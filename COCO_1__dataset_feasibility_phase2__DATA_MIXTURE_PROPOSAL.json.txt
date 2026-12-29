@@ -1,0 +1,26 @@
+{
+  "status": "proposal_requires_human_approval",
+  "unit": "selected_training_tokens_after_deduplication",
+  "target_tokens": 150000000000,
+  "categories": [
+    {"id":"turkish_natural", "purpose":"Turkish prose and dialogue", "percent":35, "language_percent":{"tr":35,"en":0,"other":0,"zxx":0}},
+    {"id":"english_natural", "purpose":"English prose and dialogue", "percent":15, "language_percent":{"tr":0,"en":15,"other":0,"zxx":0}},
+    {"id":"other_natural", "purpose":"Other-language natural prose", "percent":10, "language_percent":{"tr":0,"en":0,"other":10,"zxx":0}},
+    {"id":"general_knowledge", "purpose":"Reference and encyclopedic knowledge", "percent":15, "language_percent":{"tr":8,"en":5,"other":2,"zxx":0}},
+    {"id":"science_technology", "purpose":"Scientific and technical explanations", "percent":10, "language_percent":{"tr":5,"en":4,"other":1,"zxx":0}},
+    {"id":"mathematics_logic", "purpose":"Mathematical explanations and proofs", "percent":7, "language_percent":{"tr":4,"en":2,"other":1,"zxx":0}},
+    {"id":"programming", "purpose":"Code and software documentation", "percent":8, "language_percent":{"tr":2,"en":1,"other":0,"zxx":5}}
+  ],
+  "language_totals_percent": {"tr":54,"en":27,"other":14,"zxx":5},
+  "curriculum": [
+    {"stage":"early", "fraction_of_consumed_tokens":0.20, "category_percent":[30,20,10,15,10,5,10]},
+    {"stage":"middle", "fraction_of_consumed_tokens":0.60, "category_percent":[35,15,10,15,10,7,8]},
+    {"stage":"late", "fraction_of_consumed_tokens":0.20, "category_percent":[35,15,10,15,10,7,8]}
+  ],
+  "notes": [
+    "Each category is mutually exclusive. Assign programming before mathematics, science, knowledge and natural prose in the classifier.",
+    "zxx denotes language-neutral code. Assign prose by its natural language, including documentation.",
+    "Curriculum changes consumption sampling, not the unique inventory. Repeated tokens must be reported separately.",
+    "The language cross-tab describes the proposed inventory, not guaranteed available data. Reconcile measured supply before approval."
+  ]
+}

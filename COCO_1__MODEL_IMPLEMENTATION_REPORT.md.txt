@@ -1,0 +1,87 @@
+# COCO-1 B3 model implementation
+
+## Status
+
+The decoder implementation and its B3 configuration are present. The configuration
+matches the existing architecture proposal. Architecture freeze and training require
+human approval and have not been performed.
+
+## Files
+
+- `coco_model/config.py` validates dimensions and reads the existing B3 proposal.
+- `coco_model/b3_config.json` is the standalone B3 configuration snapshot.
+- `coco_model/model.py` implements the causal decoder, GQA, RoPE, RMSNorm, SwiGLU,
+  untied output head, initialization and shifted next-token loss.
+- `coco_model/checkpoint.py` saves and loads a versioned local state dictionary
+  with its configuration. Load only trusted checkpoints.
+- `coco_model/verify_parameters.py` checks the arithmetic and optionally builds
+  the model on the PyTorch meta device.
+- `coco_model/tests/` contains configuration and model tests.
+
+No tokenizer artifacts, previous architecture reports or desktop files were changed.
+
+## Parameter verification
+
+| Component | Trainable parameters |
+|---|---:|
+| Token embeddings | 65,536,000 |
+| Attention | 276,824,064 |
+| Feed-forward | 830,472,192 |
+| Normalization | 92,160 |
+| Untied output head | 65,536,000 |
+| Total | **1,238,460,416** |
+
+The arithmetic matches the requested total exactly. Attention has 16 query heads
+and 8 KV heads of width 128. The model has 22 layers, hidden size 2048,
+intermediate size 6144, vocabulary size 32000 and context limit 4096.
+The two RMSNorm weights per layer plus the final norm account for the norm count.
+All projection layers are bias-free.
+
+PyTorch was unavailable in the project environment and in the other checked
+Python 3.12 installations. Consequently the instantiated parameter count and its
+difference from the arithmetic total remain **unverified**. No full model was
+allocated and no dependencies were installed.
+
+## Verification results
+
+Executed in the project virtual environment:
+
+    .\.venv\Scripts\python.exe -B -m coco_model.verify_parameters
+    .\.venv\Scripts\python.exe -B -m pytest coco_model/tests -q -p no:cacheprovider
+
+The arithmetic and configuration checks passed. Pytest reported **7 passed,
+0 failed, 8 skipped**. The eight PyTorch tests were skipped because PyTorch was
+unavailable. They cover B3 meta counting, construction and tying, GQA equivalence,
+RoPE, causal masking and output shapes, shifted loss and gradients, checkpoint
+round-trip, and invalid input. Checkpoint compatibility and functional execution
+have therefore not yet been demonstrated.
+
+In an environment with a compatible PyTorch installation, run:
+
+    python -m coco_model.verify_parameters --require-meta
+    python -m pytest coco_model/tests -q
+
+The first command requires an actual meta-device count of
+`sum(p.numel() for p in model.parameters() if p.requires_grad)` and fails if
+it differs from the target or PyTorch is unavailable.
+
+## Usage and limitations
+
+Import `CocoConfig` from `coco_model` and `CocoForCausalLM` from
+`coco_model.model`. Construct with `CocoConfig.b3()` for the repository
+configuration or load the standalone JSON into `CocoConfig` using keyword
+arguments. Normal construction allocates weights, so use the verification
+script for a low-memory parameter check.
+
+The forward pass supports an optional key-padding mask and next-token labels
+with `-100` ignored. Positions start at zero on each call. There is no KV cache,
+generation API, distributed training integration or Hugging Face checkpoint
+conversion yet. KV heads are explicitly repeated for attention, which can
+increase memory use. The local checkpoint format is not a GGUF format.
+
+## Kaggle readiness
+
+The source and configuration are ready for a CPU-only validation step in the
+intended environment. Functional and checkpoint tests and the meta count must
+pass there before treating the implementation as validated for Kaggle preparation.
+No GPU benchmark, training, dataset download or architecture freeze was started.

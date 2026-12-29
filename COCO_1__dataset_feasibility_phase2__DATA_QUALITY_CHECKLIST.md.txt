@@ -1,0 +1,27 @@
+# Data quality and release gates
+
+## Before ingestion
+
+- [ ] Record official source, revision, access terms, license evidence and approved use.
+- [ ] Review commercial training and redistribution separately. Obtain permission for ambiguous, NC or otherwise incompatible material.
+- [ ] Retain author, translator, edition, revision and required notices. Record jurisdiction for public-domain claims.
+- [ ] Set approved byte, time and disk limits. Do not download or process until approved.
+
+## Processing
+
+- [ ] Validate UTF-8, preserve meaningful whitespace, punctuation and Turkish `ı I İ i`.
+- [ ] Review language identification, mixed-language records and source/domain classifications.
+- [ ] Check HTML extraction, formulas, code indentation, corruption, spam and document length.
+- [ ] Audit PII filters with restricted samples and quarantine uncertain records.
+- [ ] Log every rejection reason and reconcile input, accepted, quarantined and rejected counts.
+- [ ] Measure exact and near-duplicate removal across sources, including translations and editions.
+- [ ] Preserve source-level and work-level split isolation. Inspect overlap against existing evaluation sets.
+
+## Release
+
+- [ ] Verify tokenizer artifact hash, vocabulary bounds, Unicode round trips and token counts.
+- [ ] Confirm actual per-language and per-domain unique token supply; report deficits without padding them with duplicates.
+- [ ] Verify shard checksums, document indexes and restart idempotence.
+- [ ] Keep validation and test manifests separate and immutable.
+- [ ] Confirm no restricted content or missing attribution in the approved release.
+- [ ] Record residual risk, review decisions and human approval before any scale-up.

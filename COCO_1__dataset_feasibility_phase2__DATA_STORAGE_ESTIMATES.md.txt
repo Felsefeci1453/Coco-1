@@ -1,0 +1,32 @@
+# Storage estimates and Kaggle execution plan
+
+## Basis
+
+All GB and TB below are decimal. The prior `storage/phase6_3_2_storage_pilot/STORAGE_FORECAST.md` measured 4.35–4.50 UTF-8 bytes/token and 9.71–10.05 compact JSONL bytes/token on a small, Tatoeba-heavy eligible pilot. Its uint16 Zstandard level 3 rate was 1.32–1.42 bytes/token. These rates are not representative of a diverse 150B corpus. The following are extrapolations, not new measurements.
+
+| Representation | 150B tokens, one copy |
+|---|---:|
+| Clean UTF-8 text | 652.5–675 GB |
+| Compact JSONL with metadata | 1,456.5–1,507.5 GB |
+| JSONL + Zstandard level 3 | 352.5–364.5 GB |
+| Parquet + Zstandard level 3 | 312–324 GB |
+| uint16 little-endian token IDs | 300 GB (279.4 GiB) |
+| uint16 + Zstandard level 3 | 198–213 GB |
+| uint32 token IDs | 600 GB |
+| Pilot-rate document index | about 15.65 GB |
+
+The uint16 representation requires verified token IDs below 65,536. Index size depends on document length and schema. Compression costs CPU and may preclude direct random access. The 32K vocabulary fits only after validating actual IDs and special tokens.
+
+## Raw input and peak space
+
+No measured raw-to-clean retention is available. If 20–50% of extracted UTF-8 text survives cleaning and deduplication, the corresponding raw text equivalent is approximately 1.31–3.38 TB. This is a scenario, not a WARC or download estimate. HTML, archive compression and metadata can change raw bytes substantially. Measure per-source retention and rights rejection before budgeting acquisition.
+
+Add indexes, manifests, quarantine, dedup state, temporary files and backups separately. Two copies of compact uncompressed JSONL alone need roughly 2.91–3.02 TB. The prior pilot suggests 2–3 GB temporary space per active 500M-token writer; validate this on representative data. Keep evaluation storage separate. No capacity is reserved by this report.
+
+## Shards and sessions
+
+Propose 100M tokens per shard, about 200 MB uncompressed uint16 plus index. 150B tokens produces 1,500 full shards if exactly divisible. A 500M shard is 1 GB raw and gives 300 shards, but has a larger restart cost. Choose only after measuring throughput and checkpoint overhead. Use a fixed manifest order, checksums and source offsets. Commit each shard atomically to approved durable storage and verify before releasing local scratch.
+
+Kaggle notebook documentation describes up to 20 GB saved in `/kaggle/working` and time-limited sessions. Quotas and persistence vary; verify the current account limits before execution. At 200 MB per shard, 20 GB holds at most 100 raw shards before indexes, caches and other outputs. Budget substantially less per session. Notebook working space cannot hold the complete corpus. Use separately approved versioned storage and resumable batches; do not assume scratch survives a session. Account for upload/download quotas, egress and retention. If no authorized durable destination exists, stop.
+
+Source: [Kaggle notebook documentation](https://www.kaggle.com/docs/notebooks). The quota is a planning reference, not a guaranteed allocation.

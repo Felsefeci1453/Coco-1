@@ -1,0 +1,60 @@
+# COCO-1 B3 32K context assessment
+
+## Scope
+
+The colocated B3 configuration now sets `max_position_embeddings=32768`.
+The loader reads `coco_model/b3_config.json` directly. Hidden size 2048,
+intermediate size 6144, 22 layers, 16 query heads, 8 KV heads, head dimension
+128, vocabulary 32000, untied embeddings, RMSNorm and SwiGLU are unchanged.
+RoPE remains unscaled with theta 10000. No new trainable parameters are added.
+
+The old 4096 values in `architecture/` are historical candidate configurations,
+reports, validation fixtures or explicitly labeled 4K calculations. They were
+preserved. The model uses the configured bound rather than a hardcoded 4096.
+The small test configuration deliberately has its own shorter bound.
+
+## Position handling
+
+Positions default to integers 0 through sequence length minus one. Optional
+integer position IDs are validated against the configured limit. RoPE phases
+are computed in float32 from the actual positions and 128-dimensional
+frequencies, with no modulo or fixed 4K cache. The sine and cosine tensors are
+built once per model forward and shared across layers. There is no persistent
+rotary cache or incremental KV cache in this implementation.
+
+The supported input bound is 32768 tokens, including the last position 32767.
+This is a configuration and implementation target. Long-context numerical
+behavior and practical memory use still require PyTorch runtime validation.
+An untrained model has no demonstrated 32K quality.
+
+## Attention
+
+Without a padding mask, attention calls PyTorch SDPA with `is_causal=True`.
+The application does not allocate a square causal mask on that path. With a
+padding mask, it builds Boolean masks in blocks of at most 128 query rows.
+This bounds each explicit mask allocation, although autograd may retain
+per-block tensors and attention work remains quadratic. An all-masked query
+row's behavior depends on the PyTorch version and backend.
+
+The current GQA implementation repeats K and V heads before SDPA. It is
+mathematically grouped attention, but incurs expansion overhead. No fused
+native-GQA or Flash Attention backend is guaranteed. PyTorch was unavailable
+in the validation environment, so backend dispatch and fallback were not
+measured. On a target machine, check the PyTorch build, device, dtype, head
+dimension, mask and profiler dispatch before selecting a training setup.
+The math backend can materialize large score tensors. The masked block path
+may restrict fused backend eligibility.
+
+## Training approach
+
+Prefer a sequence-length curriculum as a starting recommendation. Establish
+stable training at shorter lengths, increase in stages such as 4K, 8K, 16K and
+32K, and validate perplexity, position-sensitive tasks and memory at each stage.
+Direct 32K training is possible in principle with adequate resources, but has
+higher initial cost and does not by itself establish long-range quality.
+RoPE extrapolation with theta 10000 is an empirical question. No scaling or
+theta change is proposed as an automatic modification. Any such change needs
+separate evidence and approval.
+
+See `CONTEXT_32K_MEMORY_ESTIMATES.md` for assumptions and
+`CONTEXT_32K_VALIDATION_REPORT.md` for actual validation status.

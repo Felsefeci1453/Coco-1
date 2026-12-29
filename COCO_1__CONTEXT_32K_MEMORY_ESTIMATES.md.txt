@@ -1,0 +1,53 @@
+# COCO-1 B3 32K memory estimates
+
+These are theoretical tensor-size estimates, measured in binary GiB and MiB.
+They are not hardware measurements. Assume 1,238,460,416 parameters, two bytes
+per FP16/BF16 value, 22 layers, 8 KV heads and head dimension 128.
+
+## Inference
+
+Weights alone require 2,476,920,832 bytes, or 2.307 GiB, at two bytes per
+parameter. A hypothetical unquantized KV cache requires
+`2 × layers × KV heads × head dimension × bytes × batch × tokens` bytes.
+For batch 1 this is 90,112 bytes per token.
+
+| Tokens | KV cache, batch 1 | Weights + KV, batch 1 |
+|---:|---:|---:|
+| 4,096 | 352 MiB | 2.651 GiB |
+| 8,192 | 704 MiB | 2.994 GiB |
+| 16,384 | 1,408 MiB | 3.682 GiB |
+| 32,768 | 2,816 MiB | 5.057 GiB |
+
+At 32K, batch 2 needs 5.5 GiB for KV and approximately 7.807 GiB combined.
+Weights are shared across the batch. These totals exclude activations,
+temporary buffers, logits, allocator overhead, and runtime overhead.
+The implementation does not yet maintain a KV cache. Its repeated KV heads
+also create transient expanded tensors. Cache estimates assume compact KV
+storage without that expansion.
+
+## Training and attention
+
+An illustrative mixed-precision Adam layout with 2-byte weights, 2-byte
+gradients, 4-byte master weights and two 4-byte moment tensors uses 16 bytes
+per parameter, approximately 18.454 GiB for model states alone. Optimizer
+implementations, sharding and precision choices change this figure.
+
+At batch 1 and 32K, one hidden-state tensor at 2 bytes per element is 128 MiB.
+One intermediate-width tensor is 384 MiB. Saved activations accumulate across
+layers and multiple tensors per layer. Full vocabulary logits at 2 bytes are
+approximately 1.953 GiB; the current loss converts shifted logits to float32,
+which can require about 3.906 GiB for the converted tensor plus other loss
+buffers. These figures scale linearly with batch size.
+
+An explicitly materialized score tensor with shape [1, 16, 32768, 32768]
+would be 32 GiB at 2 bytes, or 64 GiB at 4 bytes, for one layer alone.
+Fused attention can avoid storing the complete score matrix, but the compute
+still grows quadratically with sequence length. SDPA may fall back to math.
+Explicit padding masks are query-blocked, but training may retain masks and
+intermediates across blocks. No 32K training memory measurement was run.
+
+Local 16 GB system RAM and an RX 7600 do not establish a viable full training
+configuration. Device support and available VRAM must be verified separately.
+For training preparation, evaluate activation checkpointing, efficient loss
+computation, optimizer sharding and supported attention backends on the actual
+target hardware. None are assumed enabled here.

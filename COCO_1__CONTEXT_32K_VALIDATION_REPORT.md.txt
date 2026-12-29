@@ -1,0 +1,50 @@
+# COCO-1 B3 32K validation report
+
+## Changes
+
+- `coco_model/b3_config.json` sets the production limit to 32768.
+- `coco_model/config.py` loads the colocated JSON and validates dimensions.
+- `coco_model/model.py` supports explicit bounded position IDs, shared
+  per-forward float32 RoPE phases and blockwise padding masks.
+- `coco_model/verify_parameters.py` checks the production dimensions and count.
+- `coco_model/tests/test_config.py` and `test_model.py` cover serialization,
+  context boundaries, GQA, causal behavior and model tests.
+- The three `CONTEXT_32K_*.md` documents record assessment, estimates and results.
+
+Historical architecture configurations and tokenizer artifacts were preserved.
+No training, GPU benchmark or architecture freeze was performed.
+
+## Actual results
+
+In the project virtual environment:
+
+    .\.venv\Scripts\python.exe -B -m coco_model.verify_parameters
+    .\.venv\Scripts\python.exe -B -m pytest coco_model/tests -q -p no:cacheprovider
+
+Pytest reported **8 passed, 0 failed, 13 skipped**. The configuration and
+arithmetic checks passed. PyTorch was unavailable, so all 13 runtime tests
+were skipped, including RoPE boundary, GQA, masking, forward, checkpoint and
+meta-device tests, including a 32K RoPE-only check and a small-model masked
+forward at 1024 tokens. No full model or 32K attention tensor was allocated.
+`--require-meta` exited 1 because PyTorch was missing.
+
+The independent shape arithmetic gives exactly **1,238,460,416** parameters.
+The actual instantiated count remains unverified until the meta-device test
+runs successfully. Context length changes no parameter shapes.
+
+## Remaining validation
+
+In an environment with PyTorch, run:
+
+    python -m coco_model.verify_parameters --require-meta
+    python -m pytest coco_model/tests -q
+
+Verify backend dispatch on the intended training device using a small
+representative test before attempting a 32K run. SDPA availability alone does
+not establish Flash or memory-efficient attention. Test peak memory, masked
+attention, loss allocation and numerical stability. Native GQA, KV caching and
+efficient long-sequence loss remain potential follow-up work.
+
+The implementation targets 32K structurally. Kaggle training preparation is
+conditional on passing runtime tests and confirming a feasible device and
+memory budget. Human approval remains required before freeze or training.
