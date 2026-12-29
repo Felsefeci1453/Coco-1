@@ -1,0 +1,17 @@
+{
+  "phase": "6.3.3",
+  "source": "tokenizer/phase6_1_3_targeted/release_v6/train.jsonl",
+  "candidate_names": ["hf_byte_bpe", "sentencepiece_bpe", "sentencepiece_unigram"],
+  "local_shard_tokens": 250000,
+  "practical_size_benchmark_tokens": [25000, 100000],
+  "production_design_proposal_tokens": 500000000,
+  "sequence_length": 4096,
+  "minimum_free_bytes": 53687091200,
+  "maximum_phase_write_bytes": 10737418240,
+  "split_required": "train",
+  "license_allowlist": ["CC0-1.0", "Apache-2.0", "CC-BY-2.0-FR", "CC-BY-3.0", "CC-BY-4.0"],
+  "candidate_output_root": "ARTIFACTS_V4",
+  "reader_modes": ["buffered-4k", "buffered-64k", "buffered-256k", "mmap"],
+  "zstd_level": 3,
+  "seed": 6332026
+}

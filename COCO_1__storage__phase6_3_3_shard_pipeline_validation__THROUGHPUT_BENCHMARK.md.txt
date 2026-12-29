@@ -1,0 +1,3 @@
+# Throughput Benchmark
+
+See the measured full-candidate, Zstandard and practical shard-size tables in [REPORT.md](REPORT.md). Detailed machine-readable rows are in `RESULTS.json`, `RESULTS.csv` and `SHARD_SIZE_BENCHMARK.csv`. Measurements are local, warm-cache, CPU-only pilot values. Python tracemalloc excludes native allocations and no Kaggle/production-scale throughput was measured.

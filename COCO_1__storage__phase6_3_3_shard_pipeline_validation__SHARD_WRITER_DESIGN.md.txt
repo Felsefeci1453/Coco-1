@@ -1,0 +1,21 @@
+# COCO-1 Phase 6.3.3 — Shard Writer Design
+
+## Binary contract
+
+Each candidate writes to its own directory. A shard consists of an unsigned 16-bit little-endian token stream (`.u16le`), UTF-8 JSONL document index, and JSON manifest. The index records document ID, text SHA256, source/work/license/attribution fields, split, token start and token count. Documents are never split between shards; a single document longer than the configured target becomes one oversized shard. Candidate IDs are never mixed.
+
+The fingerprint hashes the exact frozen tokenizer artifact SHA256 and its recorded training metadata. The dataset fingerprint binds the Phase 6.1.3 training file SHA256 and this phase's conservative inclusion rule. The canonical source text remains in the prior immutable source release; this phase stores only selected document metadata and text hashes beside derived token shards.
+
+## Checkpoints and promotion
+
+The writer checkpoints only after a complete document: token/index streams are flushed, then the journal stores next document index and token count. On restart it validates journal structure and token byte length and resumes at that boundary. If the journal is malformed or the token length disagrees, only this writer's unfinished shard files are discarded and the shard is replayed from its last completed-shard boundary. A shard is promoted only after the files close and its checksums and metadata are written. Completed shards are revalidated before reuse.
+
+There is a Windows journal fallback: if atomic replacement is temporarily denied by a file scanner, the small journal is rewritten in place. A torn JSON journal is treated as invalid and causes replay of the current shard. Completed shard manifests use atomic promotion and remain the completion authority.
+
+## Shard sizes
+
+The 500,000,000-token value is retained only as the production design proposal. The executed pilot uses 250,000 tokens per shard, so no giant file is constructed. That pilot size is for restart, integrity and local read measurements, not a final training batch-size decision.
+
+## Safety boundaries
+
+Input selection requires `split=train`, one of a conservative allowlist (CC0-1.0, Apache-2.0, CC-BY-2.0-FR, CC-BY-3.0, CC-BY-4.0), a license URL, author and attribution metadata, nonempty valid Unicode text, and unique document IDs. This is an evidence filter, not legal clearance. Licenses with share-alike terms, absent URLs, missing attribution, and other identifiers are quarantined in `LOGS/rejections.jsonl`. No evaluation source is opened by the pipeline. No source data is uploaded.
